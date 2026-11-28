@@ -1,9 +1,11 @@
 
-const CACHE_NAME = "personal-credential-vault-v1";
+const CACHE_NAME = "personal-credential-vault-v5";
 
 const APP_FILES = [
     "./",
     "./index.html",
+    "./app.js",
+    "./styles.css",
     "./manifest.json",
     "./icon-192.png",
     "./icon-512.png"
@@ -102,6 +104,8 @@ self.addEventListener("fetch", function(event) {
     // Only serve approved static application files.
     const allowedFiles = [
         "index.html",
+        "app.js",
+        "styles.css",
         "manifest.json",
         "icon-192.png",
         "icon-512.png"

@@ -1,0 +1,269 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #101010;
+    color: #eeeeee;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 480px;
+    background: #191919;
+    border: 1px solid #9b7935;
+    border-radius: 14px;
+    padding: 32px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.5);
+}
+
+.logo {
+    color: #d5ad55;
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+h1 {
+    text-align: center;
+    color: #e0bd70;
+    font-size: 26px;
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #999;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 28px;
+}
+
+.screen {
+    display: none;
+}
+
+.screen.active {
+    display: block;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 7px;
+    background: #c9a34e;
+    color: #151515;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 12px;
+}
+
+button:hover {
+    background: #e0bd70;
+}
+
+button.secondary {
+    background: transparent;
+    border: 1px solid #9b7935;
+    color: #d5ad55;
+}
+
+.field-group {
+    margin-bottom: 18px;
+}
+
+label {
+    display: block;
+    color: #d5ad55;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    background: #252525;
+    border: 1px solid #444;
+    border-radius: 7px;
+    color: white;
+    font-size: 15px;
+    outline: none;
+}
+
+input:focus {
+    border-color: #d5ad55;
+}
+
+.message {
+    margin-top: 18px;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.notice {
+    margin-top: 22px;
+    padding: 13px;
+    background: #292316;
+    border: 1px solid #75602f;
+    border-radius: 7px;
+    color: #d8c18d;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.footer {
+    margin-top: 25px;
+    text-align: center;
+    color: #666;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+/* STAGE 4.0: VAULT DASHBOARD */
+
+.vault-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.vault-header h1 {
+    text-align: left;
+    margin: 0;
+    font-size: 23px;
+}
+
+.vault-count {
+    color: #999;
+    font-size: 13px;
+    margin-bottom: 20px;
+}
+
+.search-input {
+    margin-bottom: 18px;
+}
+
+.credential-card {
+    background: #252525;
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 12px;
+}
+
+.credential-card h3 {
+    color: #d5ad55;
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+
+.credential-card p {
+    color: #aaa;
+    font-size: 13px;
+    margin: 5px 0;
+}
+
+.empty-state {
+    border: 1px dashed #65532f;
+    border-radius: 8px;
+    padding: 28px 15px;
+    text-align: center;
+    color: #999;
+    line-height: 1.7;
+    margin-top: 15px;
+}
+
+.empty-state strong {
+    display: block;
+    color: #d5ad55;
+    font-size: 16px;
+    margin-bottom: 8px;
+}
+
+textarea {
+    width: 100%;
+    min-height: 90px;
+    padding: 13px;
+    background: #252525;
+    border: 1px solid #444;
+    border-radius: 7px;
+    color: white;
+    font-family: Arial, sans-serif;
+    font-size: 15px;
+    resize: vertical;
+}
+
+textarea:focus {
+    border-color: #d5ad55;
+    outline: none;
+}
+
+/* STAGE 4.4: CREDENTIAL ACTIONS */
+
+.credential-password-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    margin-top: 10px;
+    color: #aaa;
+    font-size: 13px;
+    width: 100%;
+}
+
+.credential-password-row > span:first-child {
+    flex-shrink: 0;
+}
+
+.password-display {
+    color: #eeeeee;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere
+}
+
+.credential-password-row button {
+    width: auto;
+    flex-shrink: 0;
+    margin-top: 0;
+    padding: 8px 12px;
+}
+
+.credential-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+}
+
+.credential-actions button {
+    width: auto;
+    flex: 1;
+    min-width: 90px;
+    margin-top: 0;
+    padding: 10px;
+    font-size: 12px;
+}
+
+.credential-actions button.secondary {
+    background: transparent;
+    border: 1px solid #9b7935;
+    color: #d5ad55;
+}
+
+.hidden-file-input {
+    display: none;
+}
