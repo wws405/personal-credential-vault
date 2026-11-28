@@ -110,10 +110,11 @@ function clearAnswerFields() {
  let editingCredentialId = null;
 
  // Automatic vault locking.
-const AUTO_LOCK_TIME = 5 * 60 * 1000;
+const AUTO_LOCK_TIME = 60 * 1000;
 
 let autoLockTimer = null;
 let autoLockEnabled = true;
+let lastActivityAt = 0;
 
  // Retrieve all genuine encrypted credential records.
  
@@ -944,6 +945,31 @@ function stopAutoLockTimer() {
     }
 }
 
+function lockIfInactive() {
+
+    if (
+        !autoLockEnabled ||
+        (activeVaultType !== "genuine" &&
+         activeVaultType !== "decoy")
+    ) {
+        stopAutoLockTimer();
+        return;
+    }
+
+    const elapsed = Date.now() - lastActivityAt;
+    const remaining = AUTO_LOCK_TIME - elapsed;
+
+    if (remaining <= 0) {
+        lockVault();
+        return;
+    }
+
+    autoLockTimer = setTimeout(
+        lockIfInactive,
+        remaining
+    );
+}
+
 function resetAutoLockTimer() {
 
     stopAutoLockTimer();
@@ -957,19 +983,40 @@ function resetAutoLockTimer() {
         return;
     }
 
-    autoLockTimer = setTimeout(function() {
-
-        if (
-            activeVaultType === "genuine" ||
-            activeVaultType === "decoy"
-        ) {
-            alert("Your vault was locked due to inactivity.");
-
-            lockVault();
-        }
-
-    }, AUTO_LOCK_TIME);
+    // Lock the vault if the inactivity period has already expired.
+if (
+    lastActivityAt !== 0 &&
+    Date.now() - lastActivityAt >= AUTO_LOCK_TIME
+) {
+    lockVault();
+    return;
 }
+
+    lastActivityAt = Date.now();
+
+    autoLockTimer = setTimeout(
+        lockIfInactive,
+        AUTO_LOCK_TIME
+    );
+}
+
+function checkAutoLockOnReturn() {
+
+    if (
+        document.visibilityState !== "visible" ||
+        !autoLockEnabled ||
+        (activeVaultType !== "genuine" &&
+         activeVaultType !== "decoy") ||
+        lastActivityAt === 0
+    ) {
+        return;
+    }
+
+    stopAutoLockTimer();
+
+    lockIfInactive();
+}
+
 
 
 // Reset inactivity timer when the user interacts with the app.
@@ -978,12 +1025,19 @@ document.addEventListener("keydown", resetAutoLockTimer);
 document.addEventListener("touchstart", resetAutoLockTimer);
 document.addEventListener("scroll", resetAutoLockTimer);
 
+// Check elapsed inactivity when returning to the app.
+document.addEventListener("visibilitychange", checkAutoLockOnReturn);
+window.addEventListener("focus", checkAutoLockOnReturn);
+window.addEventListener("pageshow", checkAutoLockOnReturn);
+
 
  // Lock the vault and clear temporary session data.
  
 function lockVault() {
 
     stopAutoLockTimer();
+
+    lastActivityAt = 0;
 
     // Clear decrypted credentials from the active session.
     activeVaultEntries = [];
