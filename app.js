@@ -740,6 +740,116 @@ let clipboardLockVersion = 0;
 let clipboardCopyInProgress = false;
 let clipboardClearInProgress = false;
 
+async function getClipboardPermissionStatus() {
+
+    try {
+
+        if (
+            !navigator.clipboard ||
+            !navigator.permissions
+        ) {
+            return "unsupported";
+        }
+
+        const permission = await navigator.permissions.query({
+            name: "clipboard-read"
+        });
+
+        return permission.state;
+
+    } catch (error) {
+
+        return "unsupported";
+
+    }
+}
+
+async function updateClipboardProtectionStatus() {
+
+    const status = document.getElementById(
+        "clipboardProtectionStatus"
+    );
+
+    const button = document.getElementById(
+        "enableClipboardProtectionButton"
+    );
+
+    if (!status || !button) {
+        return;
+    }
+
+    const permission = await getClipboardPermissionStatus();
+
+    button.hidden = true;
+
+    if (permission === "granted") {
+
+        status.style.color = "#70d69b";
+        status.textContent = "Permission granted";
+
+    } else if (permission === "prompt") {
+
+        status.style.color = "#d5ad55";
+        status.textContent = "Permission not granted";
+        button.hidden = false;
+
+    } else if (permission === "denied") {
+
+        status.style.color = "#ff7777";
+        status.textContent = "Blocked by browser settings";
+
+    } else {
+
+        status.style.color = "#aaaaaa";
+        status.textContent = "Clipboard protection unavailable";
+
+    }
+}
+
+async function requestClipboardProtection() {
+
+    const button = document.getElementById(
+        "enableClipboardProtectionButton"
+    );
+
+    if (
+        !button ||
+        button.disabled ||
+        (activeVaultType !== "genuine" &&
+         activeVaultType !== "decoy")
+    ) {
+        return;
+    }
+
+    button.disabled = true;
+
+    try {
+
+        // Request clipboard-reading permission.
+        // Do not retain or display the clipboard contents.
+        await navigator.clipboard.readText();
+
+    } catch (error) {
+
+        // Permission may be declined or restricted.
+        // Normal vault functionality remains available.
+
+    } finally {
+
+        button.disabled = false;
+
+        await updateClipboardProtectionStatus();
+
+    }
+}
+
+document.getElementById(
+    "enableClipboardProtectionButton"
+).addEventListener(
+    "click",
+    requestClipboardProtection
+);
+
 async function clearCopiedPassword(value, copyVersion) {
 
     // Prevent overlapping clipboard clearing operations.
@@ -1193,6 +1303,28 @@ document.addEventListener("scroll", resetAutoLockTimer);
 document.addEventListener("visibilitychange", checkAutoLockOnReturn);
 window.addEventListener("focus", checkAutoLockOnReturn);
 window.addEventListener("pageshow", checkAutoLockOnReturn);
+
+// Refresh clipboard permission status when returning to the app.
+function refreshClipboardProtectionOnReturn() {
+
+    if (
+        document.visibilityState === "visible" &&
+        (activeVaultType === "genuine" ||
+         activeVaultType === "decoy")
+    ) {
+        updateClipboardProtectionStatus();
+    }
+}
+
+document.addEventListener(
+    "visibilitychange",
+    refreshClipboardProtectionOnReturn
+);
+
+window.addEventListener(
+    "focus",
+    refreshClipboardProtectionOnReturn
+);
 
 
 // Lock the vault and clear temporary session data.
@@ -1710,6 +1842,8 @@ document.getElementById("unlockForm").addEventListener(
             showScreen("vaultScreen");
 
             resetAutoLockTimer();
+
+            updateClipboardProtectionStatus();
 
 
         } catch (error) {
