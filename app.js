@@ -4,7 +4,7 @@ function showScreen(screenId) {
 
     const screens = document.querySelectorAll(".screen");
 
-    screens.forEach(function(screen) {
+    screens.forEach(function (screen) {
         screen.classList.remove("active");
     });
 
@@ -13,59 +13,59 @@ function showScreen(screenId) {
     clearAllMessages();
 }
 
-document.getElementById("setupVaultButton").addEventListener("click", function() {
+document.getElementById("setupVaultButton").addEventListener("click", function () {
     showScreen("setupScreen");
 });
 
-document.getElementById("unlockVaultButton").addEventListener("click", function() {
+document.getElementById("unlockVaultButton").addEventListener("click", function () {
     showScreen("unlockScreen");
 });
 
-document.getElementById("restoreBackupButton").addEventListener("click", function() {
+document.getElementById("restoreBackupButton").addEventListener("click", function () {
     showScreen("restoreBackupScreen");
 });
 
-document.getElementById("restoreVaultButton").addEventListener("click", function() {
+document.getElementById("restoreVaultButton").addEventListener("click", function () {
     handleRestoreBackupSelection();
 });
 
-document.getElementById("cancelRestoreButton").addEventListener("click", function() {
+document.getElementById("cancelRestoreButton").addEventListener("click", function () {
     showScreen("welcomeScreen");
 });
 
-document.getElementById("backToWelcomeButton").addEventListener("click", function() {
+document.getElementById("backToWelcomeButton").addEventListener("click", function () {
     showScreen("welcomeScreen");
 });
 
-document.getElementById("backToWelcomeButton2").addEventListener("click", function() {
+document.getElementById("backToWelcomeButton2").addEventListener("click", function () {
     showScreen("welcomeScreen");
 });
 
-document.getElementById("addNewCredentialButton").addEventListener("click", function() {
+document.getElementById("addNewCredentialButton").addEventListener("click", function () {
     openAddCredentialScreen();
 });
 
-document.getElementById("exportBackupButton").addEventListener("click", function() {
+document.getElementById("exportBackupButton").addEventListener("click", function () {
     exportEncryptedVaultBackup();
 });
 
-document.getElementById("importBackupButton").addEventListener("click", function() {
+document.getElementById("importBackupButton").addEventListener("click", function () {
     document.getElementById("backupFileInput").click();
 });
 
-document.getElementById("backupFileInput").addEventListener("change", function(event) {
+document.getElementById("backupFileInput").addEventListener("change", function (event) {
     handleBackupFileSelection(event);
 });
 
-document.getElementById("credentialSearch").addEventListener("input", function() {
+document.getElementById("credentialSearch").addEventListener("input", function () {
     renderCredentialList();
 });
 
-document.getElementById("lockVaultButton").addEventListener("click", function() {
+document.getElementById("lockVaultButton").addEventListener("click", function () {
     lockVault();
 });
 
-document.getElementById("cancelCredentialButton").addEventListener("click", function() {
+document.getElementById("cancelCredentialButton").addEventListener("click", function () {
     showScreen("vaultScreen");
 });
 
@@ -91,33 +91,33 @@ function clearAnswerFields() {
         "unlockAnswer3"
     ];
 
-    fields.forEach(function(id) {
+    fields.forEach(function (id) {
         document.getElementById(id).value = "";
     });
 
 }
 
 
- // ==========================================
- // STAGE 4.2: VAULT SESSION MANAGEMENT
- // ==========================================
+// ==========================================
+// STAGE 4.2: VAULT SESSION MANAGEMENT
+// ==========================================
 
- // Temporary session data. Never saved to IndexedDB.
- let activeVaultEntries = [];
- let activeVaultType = null;
- let activeVaultAnswers = [];
+// Temporary session data. Never saved to IndexedDB.
+let activeVaultEntries = [];
+let activeVaultType = null;
+let activeVaultAnswers = [];
 
- let editingCredentialId = null;
+let editingCredentialId = null;
 
- // Automatic vault locking.
-const AUTO_LOCK_TIME = 60 * 1000;
+// Automatic vault locking.
+const AUTO_LOCK_TIME =5 * 60 * 1000;
 
 let autoLockTimer = null;
 let autoLockEnabled = true;
 let lastActivityAt = 0;
 
- // Retrieve all genuine encrypted credential records.
- 
+// Retrieve all genuine encrypted credential records.
+
 function getAllEncryptedRecords(db) {
     return new Promise((resolve, reject) => {
         if (
@@ -137,18 +137,18 @@ function getAllEncryptedRecords(db) {
             const store = transaction.objectStore("encryptedRecords");
             const request = store.getAll();
 
-            request.onsuccess = function() {
+            request.onsuccess = function () {
                 resolve(request.result || []);
             };
 
-            request.onerror = function() {
+            request.onerror = function () {
                 reject(
                     request.error ||
                     new Error("Unable to retrieve credentials.")
                 );
             };
 
-            transaction.onabort = function() {
+            transaction.onabort = function () {
                 reject(
                     transaction.error ||
                     new Error("Credential retrieval aborted.")
@@ -328,15 +328,15 @@ function validateVaultBackup(backup) {
     }
 
     if (
-    !backup.vaultConfig ||
-    typeof backup.vaultConfig !== "object" ||
-    Array.isArray(backup.vaultConfig) ||
-    backup.vaultConfig.id !== "primary" ||
-    backup.vaultConfig.version !== 1 ||
-    !backup.vaultConfig.verification
-) {
-    throw new Error("Invalid vault configuration.");
-}
+        !backup.vaultConfig ||
+        typeof backup.vaultConfig !== "object" ||
+        Array.isArray(backup.vaultConfig) ||
+        backup.vaultConfig.id !== "primary" ||
+        backup.vaultConfig.version !== 1 ||
+        !backup.vaultConfig.verification
+    ) {
+        throw new Error("Invalid vault configuration.");
+    }
 
     // Validate encrypted verification data.
     validateEncryptedData(backup.vaultConfig.verification);
@@ -350,11 +350,11 @@ function validateVaultBackup(backup) {
     for (const record of backup.encryptedRecords) {
 
         if (
-             !record ||
+            !record ||
             typeof record !== "object" ||
-             Array.isArray(record) ||
-             typeof record.id !== "string" ||
-             !record.id.trim()
+            Array.isArray(record) ||
+            typeof record.id !== "string" ||
+            !record.id.trim()
         ) {
             throw new Error("Invalid credential record.");
         }
@@ -529,16 +529,16 @@ async function restoreEncryptedVaultBackup(
     let db = null;
 
     if (
-    !Array.isArray(answers) ||
-    answers.length !== 3 ||
-    answers.some(
-        answer => typeof answer !== "string" || !answer.trim()
-    )
-) {
-    message.textContent =
-        "Unable to verify or restore this backup. Please check your answers and backup file.";
-    return false;
-}
+        !Array.isArray(answers) ||
+        answers.length !== 3 ||
+        answers.some(
+            answer => typeof answer !== "string" || !answer.trim()
+        )
+    ) {
+        message.textContent =
+            "Unable to verify or restore this backup. Please check your answers and backup file.";
+        return false;
+    }
 
     const message =
         messageElement ||
@@ -645,7 +645,7 @@ async function handleRestoreBackupSelection() {
         answer3.value
     ];
 
-    const clearRestoreAnswers = function() {
+    const clearRestoreAnswers = function () {
         answer1.value = "";
         answer2.value = "";
         answer3.value = "";
@@ -709,7 +709,7 @@ async function handleRestoreBackupSelection() {
         message.textContent =
             "Vault restored successfully. Returning to Welcome screen...";
 
-        setTimeout(function() {
+        setTimeout(function () {
             fileInput.value = "";
             message.textContent = "";
             showScreen("welcomeScreen");
@@ -729,18 +729,169 @@ async function handleRestoreBackupSelection() {
 
     }
 }
- 
+
+// Clipboard security settings.
+const CLIPBOARD_CLEAR_TIME = 30 * 1000;
+
+let clipboardClearTimer = null;
+let clipboardCopyVersion = 0;
+let pendingClipboardPassword = null;
+let clipboardLockVersion = 0;
+let clipboardCopyInProgress = false;
+let clipboardClearInProgress = false;
+
+async function clearCopiedPassword(value, copyVersion) {
+
+    // Prevent overlapping clipboard clearing operations.
+    if (clipboardClearInProgress) {
+        return;
+    }
+
+    clipboardClearInProgress = true;
+
+    try {
+
+        // Ignore outdated copy operations.
+        if (copyVersion !== clipboardCopyVersion) {
+            return;
+        }
+
+        // Only attempt clipboard access while the app is active.
+        if (
+            document.visibilityState !== "visible" ||
+            !document.hasFocus()
+        ) {
+            return;
+        }
+
+        // Avoid requesting new clipboard permissions.
+        const permission = await navigator.permissions.query({
+            name: "clipboard-read"
+        });
+
+        if (permission.state !== "granted") {
+            return;
+        }
+
+        const currentValue = await navigator.clipboard.readText();
+
+        // Check that the clipboard still contains the copied password.
+        if (
+            copyVersion === clipboardCopyVersion &&
+            currentValue === value &&
+            document.visibilityState === "visible" &&
+            document.hasFocus()
+        ) {
+            await navigator.clipboard.writeText("");
+        }
+
+    } catch (error) {
+
+        // Clipboard access may be restricted by the browser.
+        // Leave clipboard contents unchanged.
+
+    } finally {
+
+        clipboardClearInProgress = false;
+
+    }
+}
+
+function clearPendingClipboardPassword() {
+
+    // Cancel the existing clipboard timer.
+    if (clipboardClearTimer !== null) {
+        clearTimeout(clipboardClearTimer);
+        clipboardClearTimer = null;
+    }
+
+    // Defer clearing until the current copy operation finishes.
+    if (clipboardCopyInProgress) {
+        return;
+    }
+
+    // Retrieve and release the stored password reference.
+    const pending = pendingClipboardPassword;
+    pendingClipboardPassword = null;
+
+    if (pending === null) {
+        return;
+    }
+
+    // Attempt to clear the copied password.
+    clearCopiedPassword(
+        pending.value,
+        pending.copyVersion
+    );
+}
+
 // Copy credential information to the clipboard.
-async function copyCredentialValue(value, button) {
+async function copyCredentialValue(value, button, isPassword = false) {
+
+    // Prevent overlapping clipboard copy operations.
+    if (
+        clipboardCopyInProgress ||
+        clipboardClearInProgress ||
+        (activeVaultType !== "genuine" &&
+            activeVaultType !== "decoy")
+    ) {
+        return;
+    }
+
+    clipboardCopyInProgress = true;
+
+    // Record the current vault lock version.
+    const lockVersion = clipboardLockVersion;
 
     try {
 
         await navigator.clipboard.writeText(value);
 
+        // Identify the successful clipboard copy operation.
+        const copyVersion = ++clipboardCopyVersion;
+
+        // Cancel any previous clipboard clearing timer.
+        if (clipboardClearTimer !== null) {
+            clearTimeout(clipboardClearTimer);
+            clipboardClearTimer = null;
+        }
+
+        // Release the previous clipboard password reference.
+        pendingClipboardPassword = null;
+
+        // Check whether the vault was locked during copying.
+        if (lockVersion !== clipboardLockVersion) {
+
+            if (
+                isPassword &&
+                copyVersion === clipboardCopyVersion
+            ) {
+                clearCopiedPassword(value, copyVersion);
+            }
+
+            return;
+        }
+
+        // Schedule automatic clearing for copied passwords.
+        if (
+            isPassword &&
+            copyVersion === clipboardCopyVersion
+        ) {
+            pendingClipboardPassword = {
+                value: value,
+                copyVersion: copyVersion
+            };
+
+            clipboardClearTimer = setTimeout(
+                clearPendingClipboardPassword,
+                CLIPBOARD_CLEAR_TIME
+            );
+        }
+
         const originalText = button.textContent;
         button.textContent = "Copied!";
 
-        setTimeout(function() {
+        setTimeout(function () {
             button.textContent = originalText;
         }, 1500);
 
@@ -749,6 +900,18 @@ async function copyCredentialValue(value, button) {
         button.textContent = "Copy failed";
 
         console.error("Clipboard error:", error);
+
+    } finally {
+
+        clipboardCopyInProgress = false;
+
+        // Complete any deferred clipboard clearing.
+        if (
+            pendingClipboardPassword !== null &&
+            clipboardClearTimer === null
+        ) {
+            clearPendingClipboardPassword();
+        }
 
     }
 }
@@ -839,7 +1002,7 @@ function renderCredentialList() {
 
         let passwordVisible = false;
 
-        revealButton.addEventListener("click", function() {
+        revealButton.addEventListener("click", function () {
 
             passwordVisible = !passwordVisible;
 
@@ -866,7 +1029,7 @@ function renderCredentialList() {
         copyUsernameButton.className = "secondary";
         copyUsernameButton.textContent = "Copy Username";
 
-        copyUsernameButton.addEventListener("click", function() {
+        copyUsernameButton.addEventListener("click", function () {
             copyCredentialValue(
                 entry.username,
                 copyUsernameButton
@@ -878,10 +1041,11 @@ function renderCredentialList() {
         copyPasswordButton.className = "secondary";
         copyPasswordButton.textContent = "Copy Password";
 
-        copyPasswordButton.addEventListener("click", function() {
+        copyPasswordButton.addEventListener("click", function () {
             copyCredentialValue(
                 entry.password,
-                copyPasswordButton
+                copyPasswordButton,
+                true
             );
         });
 
@@ -897,7 +1061,7 @@ function renderCredentialList() {
             editButton.className = "secondary";
             editButton.textContent = "Edit";
 
-            editButton.addEventListener("click", function() {
+            editButton.addEventListener("click", function () {
                 editCredential(entry.id);
             });
 
@@ -906,7 +1070,7 @@ function renderCredentialList() {
             deleteButton.className = "secondary";
             deleteButton.textContent = "Delete";
 
-            deleteButton.addEventListener("click", function() {
+            deleteButton.addEventListener("click", function () {
                 deleteCredential(entry.id);
             });
 
@@ -950,7 +1114,7 @@ function lockIfInactive() {
     if (
         !autoLockEnabled ||
         (activeVaultType !== "genuine" &&
-         activeVaultType !== "decoy")
+            activeVaultType !== "decoy")
     ) {
         stopAutoLockTimer();
         return;
@@ -978,19 +1142,19 @@ function resetAutoLockTimer() {
     if (
         !autoLockEnabled ||
         (activeVaultType !== "genuine" &&
-         activeVaultType !== "decoy")
+            activeVaultType !== "decoy")
     ) {
         return;
     }
 
     // Lock the vault if the inactivity period has already expired.
-if (
-    lastActivityAt !== 0 &&
-    Date.now() - lastActivityAt >= AUTO_LOCK_TIME
-) {
-    lockVault();
-    return;
-}
+    if (
+        lastActivityAt !== 0 &&
+        Date.now() - lastActivityAt >= AUTO_LOCK_TIME
+    ) {
+        lockVault();
+        return;
+    }
 
     lastActivityAt = Date.now();
 
@@ -1006,7 +1170,7 @@ function checkAutoLockOnReturn() {
         document.visibilityState !== "visible" ||
         !autoLockEnabled ||
         (activeVaultType !== "genuine" &&
-         activeVaultType !== "decoy") ||
+            activeVaultType !== "decoy") ||
         lastActivityAt === 0
     ) {
         return;
@@ -1031,13 +1195,19 @@ window.addEventListener("focus", checkAutoLockOnReturn);
 window.addEventListener("pageshow", checkAutoLockOnReturn);
 
 
- // Lock the vault and clear temporary session data.
- 
+// Lock the vault and clear temporary session data.
+
 function lockVault() {
 
     stopAutoLockTimer();
 
     lastActivityAt = 0;
+
+    // Invalidate clipboard operations from the previous session.
+    clipboardLockVersion++;
+
+    // Attempt to clear any pending copied password.
+    clearPendingClipboardPassword();
 
     // Clear decrypted credentials from the active session.
     activeVaultEntries = [];
@@ -1095,8 +1265,8 @@ function lockVault() {
 }
 
 
- // Prevent adding credentials while the decoy vault is displayed.
- 
+// Prevent adding credentials while the decoy vault is displayed.
+
 function openAddCredentialScreen() {
 
     if (activeVaultType !== "genuine") {
@@ -1236,7 +1406,7 @@ async function deleteCredential(credentialId) {
 
 document.getElementById("setupForm").addEventListener(
     "submit",
-    async function(event) {
+    async function (event) {
 
         event.preventDefault();
 
@@ -1340,9 +1510,9 @@ document.getElementById("setupForm").addEventListener(
             message.textContent =
                 "Your vault has been created successfully. " +
                 "Your three answers are required to unlock it.";
-                setTimeout(function() {
-                    showScreen("welcomeScreen");
-                }, 2000);
+            setTimeout(function () {
+                showScreen("welcomeScreen");
+            }, 2000);
 
         } catch (error) {
 
@@ -1374,7 +1544,7 @@ document.getElementById("setupForm").addEventListener(
             if (db) {
                 db.close();
             }
-            
+
 
             // Best-effort clearing of answer references.
             answers.fill("");
@@ -1386,99 +1556,99 @@ document.getElementById("setupForm").addEventListener(
 
 
 
- // ==========================================
- // STAGE 4.2: REAL VAULT UNLOCK
- // ==========================================
+// ==========================================
+// STAGE 4.2: REAL VAULT UNLOCK
+// ==========================================
 
- document.getElementById("unlockForm").addEventListener(
-     "submit",
-     async function(event) {
+document.getElementById("unlockForm").addEventListener(
+    "submit",
+    async function (event) {
 
-         event.preventDefault();
+        event.preventDefault();
 
-         const message = document.getElementById("unlockMessage");
+        const message = document.getElementById("unlockMessage");
 
-         const answers = [
-             document.getElementById("unlockAnswer1").value,
-             document.getElementById("unlockAnswer2").value,
-             document.getElementById("unlockAnswer3").value
-         ];
+        const answers = [
+            document.getElementById("unlockAnswer1").value,
+            document.getElementById("unlockAnswer2").value,
+            document.getElementById("unlockAnswer3").value
+        ];
 
-         let db = null;
+        let db = null;
 
-         message.style.color = "#d5ad55";
-         message.textContent = "Opening vault...";
+        message.style.color = "#d5ad55";
+        message.textContent = "Opening vault...";
 
-         try {
+        try {
 
-             // 1. Validate answers.
-             if (answers.some(answer => !answer.trim())) {
-                 throw new Error("Please enter all three answers.");
-             }
+            // 1. Validate answers.
+            if (answers.some(answer => !answer.trim())) {
+                throw new Error("Please enter all three answers.");
+            }
 
-             // 2. Open the local database.
-             db = await openVaultDatabase();
+            // 2. Open the local database.
+            db = await openVaultDatabase();
 
-             // 3. Retrieve the genuine vault configuration.
-             const config = await getVaultData(
-                 db,
-                 "vaultConfig",
-                 "primary"
-             );
+            // 3. Retrieve the genuine vault configuration.
+            const config = await getVaultData(
+                db,
+                "vaultConfig",
+                "primary"
+            );
 
-             if (!config || !config.verification) {
-                 throw new Error(
-                     "No vault has been initialized on this device."
-                 );
-             }
+            if (!config || !config.verification) {
+                throw new Error(
+                    "No vault has been initialized on this device."
+                );
+            }
 
-             // 4. Retrieve the decoy data separately.
-             const decoyRecord = await getVaultData(
-                 db,
-                 "decoyRecords",
-                 "primary"
-             );
+            // 4. Retrieve the decoy data separately.
+            const decoyRecord = await getVaultData(
+                db,
+                "decoyRecords",
+                "primary"
+            );
 
-             if (
-                 !decoyRecord ||
-                 !Array.isArray(decoyRecord.entries)
-             ) {
-                 throw new Error("Vault data is unavailable.");
-             }
+            if (
+                !decoyRecord ||
+                !Array.isArray(decoyRecord.entries)
+            ) {
+                throw new Error("Vault data is unavailable.");
+            }
 
-             // 5. Determine which vault to display.
-             let genuineVaultOpened = false;
+            // 5. Determine which vault to display.
+            let genuineVaultOpened = false;
 
-             try {
-                 genuineVaultOpened = await verifyVaultAnswers(
-                     config.verification,
-                     answers
-                 );
-             } catch (verificationError) {
-                 genuineVaultOpened = false;
-             }
+            try {
+                genuineVaultOpened = await verifyVaultAnswers(
+                    config.verification,
+                    answers
+                );
+            } catch (verificationError) {
+                genuineVaultOpened = false;
+            }
 
-             // 6. Correct answers: decrypt genuine credentials.
-             if (genuineVaultOpened) {
+            // 6. Correct answers: decrypt genuine credentials.
+            if (genuineVaultOpened) {
 
-                 const encryptedRecords =
-                     await getAllEncryptedRecords(db);
+                const encryptedRecords =
+                    await getAllEncryptedRecords(db);
 
-                 const genuineEntries = [];
+                const genuineEntries = [];
 
-                 for (const record of encryptedRecords) {
+                for (const record of encryptedRecords) {
 
-                     if (!record || !record.encryptedData) {
-                         throw new Error("Unable to open vault data.");
-                     }
+                    if (!record || !record.encryptedData) {
+                        throw new Error("Unable to open vault data.");
+                    }
 
-                     try {
-                         const credential = await decryptCredential(
-                             record.encryptedData,
-                             answers
-                         );
+                    try {
+                        const credential = await decryptCredential(
+                            record.encryptedData,
+                            answers
+                        );
 
-                         
+
                         genuineEntries.push({
                             id: record.id,
                             title: credential.title || "",
@@ -1490,12 +1660,12 @@ document.getElementById("setupForm").addEventListener(
                         });
 
 
-                     
+
                     } catch (recordError) {
 
                         console.error(
-                        "A credential could not be decrypted.",
-                        recordError
+                            "A credential could not be decrypted.",
+                            recordError
                         );
 
                         // Do not silently open an incomplete genuine vault.
@@ -1504,44 +1674,44 @@ document.getElementById("setupForm").addEventListener(
                         );
                     }
 
-                 }
+                }
 
-                 activeVaultEntries = genuineEntries;
-                 activeVaultType = "genuine";
-                 activeVaultAnswers = [...answers];
+                activeVaultEntries = genuineEntries;
+                activeVaultType = "genuine";
+                activeVaultAnswers = [...answers];
 
-             } else {
+            } else {
 
-                 // 7. Other answers: display fictional decoy data.
-                 activeVaultEntries = decoyRecord.entries.map(entry => ({
-                     id: entry.id,
-                     title: entry.title || "",
-                     username: entry.username || "",
-                     password: entry.password || "",
-                     notes: entry.notes || ""
-                 }));
+                // 7. Other answers: display fictional decoy data.
+                activeVaultEntries = decoyRecord.entries.map(entry => ({
+                    id: entry.id,
+                    title: entry.title || "",
+                    username: entry.username || "",
+                    password: entry.password || "",
+                    notes: entry.notes || ""
+                }));
 
-                 activeVaultType = "decoy";
-                 activeVaultAnswers = [];
-             }
+                activeVaultType = "decoy";
+                activeVaultAnswers = [];
+            }
 
-             // 8. Clear the answer inputs.
-             clearAnswerFields();
+            // 8. Clear the answer inputs.
+            clearAnswerFields();
 
-             // 9. Render the selected vault.
-             document.getElementById("credentialSearch").value = "";
+            // 9. Render the selected vault.
+            document.getElementById("credentialSearch").value = "";
 
-             renderCredentialList();
+            renderCredentialList();
 
-             // 10. Show generic feedback.
-             message.style.color = "#70d69b";
-             message.textContent = "Vault opened.";
+            // 10. Show generic feedback.
+            message.style.color = "#70d69b";
+            message.textContent = "Vault opened.";
 
-             showScreen("vaultScreen");
+            showScreen("vaultScreen");
 
-             resetAutoLockTimer();
+            resetAutoLockTimer();
 
-         
+
         } catch (error) {
 
             // Clear any partially loaded session data.
@@ -1561,22 +1731,22 @@ document.getElementById("setupForm").addEventListener(
             console.error("Vault unlock error:", error);
 
 
-         } finally {
+        } finally {
 
-             // Close the database connection.
-             if (db) {
-                 db.close();
-             }
+            // Close the database connection.
+            if (db) {
+                db.close();
+            }
 
-             // Clear secret answer input fields in every outcome.
+            // Clear secret answer input fields in every outcome.
             clearAnswerFields();
 
-             // Best-effort clearing of answer references.
-             answers.fill("");
-         }
+            // Best-effort clearing of answer references.
+            answers.fill("");
+        }
 
-     }
- );
+    }
+);
 
 
 // ==========================================
@@ -1586,7 +1756,7 @@ document.getElementById("setupForm").addEventListener(
 
 document.getElementById("credentialForm").addEventListener(
     "submit",
-    async function(event) {
+    async function (event) {
 
         event.preventDefault();
 
@@ -1686,7 +1856,7 @@ document.getElementById("credentialForm").addEventListener(
                 encryptedData: encryptedData
             };
 
-            
+
             // Open the database.
             db = await openVaultDatabase();
 
@@ -1764,7 +1934,7 @@ document.getElementById("credentialForm").addEventListener(
             renderCredentialList();
 
             // Return to the dashboard.
-            setTimeout(function() {
+            setTimeout(function () {
                 message.textContent = "";
                 showScreen("vaultScreen");
             }, 800);
@@ -1941,7 +2111,7 @@ function combineSecretAnswers(answers) {
         throw new Error("Exactly three answers are required.");
     }
 
-    const normalizedAnswers = answers.map(function(answer) {
+    const normalizedAnswers = answers.map(function (answer) {
         if (typeof answer !== "string") {
             throw new Error("All answers must be text.");
         }
@@ -2375,18 +2545,18 @@ function openVaultDatabase() {
         };
 
         request.onsuccess = function () {
-    const db = request.result;
+            const db = request.result;
 
-    db.onversionchange = function () {
-        db.close();
-    };
+            db.onversionchange = function () {
+                db.close();
+            };
 
-    db.onclose = function () {
-        console.warn("Vault database connection closed unexpectedly.");
-    };
+            db.onclose = function () {
+                console.warn("Vault database connection closed unexpectedly.");
+            };
 
-    resolve(db);
-};
+            resolve(db);
+        };
 
         request.onerror = function () {
             reject(request.error || new Error("Unable to open database."));
@@ -2583,33 +2753,33 @@ function restoreVaultDatabase(db, backup, decoyEntries) {
         const decoyRequest = decoyStore.get("primary");
         const credentialRequest = credentialStore.getAll();
 
-        configRequest.onsuccess = function() {
+        configRequest.onsuccess = function () {
             configResult = configRequest.result;
             checkDatabaseIsEmpty();
         };
 
-        decoyRequest.onsuccess = function() {
+        decoyRequest.onsuccess = function () {
             decoyResult = decoyRequest.result;
             checkDatabaseIsEmpty();
         };
 
-        credentialRequest.onsuccess = function() {
+        credentialRequest.onsuccess = function () {
             credentialResults = credentialRequest.result;
             checkDatabaseIsEmpty();
         };
 
-        transaction.oncomplete = function() {
+        transaction.oncomplete = function () {
             resolve(true);
         };
 
-        transaction.onerror = function() {
+        transaction.onerror = function () {
             reject(
                 transaction.error ||
                 new Error("Unable to restore vault.")
             );
         };
 
-        transaction.onabort = function() {
+        transaction.onabort = function () {
             reject(
                 transaction.error ||
                 new Error("Vault restoration was aborted.")
@@ -2768,10 +2938,10 @@ async function verifyVaultAnswers(verification, answers) {
 // Register the service worker for offline support.
 if ("serviceWorker" in navigator) {
 
-    window.addEventListener("load", function() {
+    window.addEventListener("load", function () {
 
         navigator.serviceWorker.register("./service-worker.js")
-            .then(function(registration) {
+            .then(function (registration) {
 
                 console.log(
                     "Service Worker registered successfully:",
@@ -2779,7 +2949,7 @@ if ("serviceWorker" in navigator) {
                 );
 
             })
-            .catch(function(error) {
+            .catch(function (error) {
 
                 console.error(
                     "Service Worker registration failed:",
