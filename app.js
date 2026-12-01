@@ -110,7 +110,7 @@ let activeVaultAnswers = [];
 let editingCredentialId = null;
 
 // Automatic vault locking.
-const AUTO_LOCK_TIME =5 * 60 * 1000;
+const AUTO_LOCK_TIME = 5 * 60 * 1000;
 
 let autoLockTimer = null;
 let autoLockEnabled = true;
@@ -816,7 +816,7 @@ async function requestClipboardProtection() {
         !button ||
         button.disabled ||
         (activeVaultType !== "genuine" &&
-         activeVaultType !== "decoy")
+            activeVaultType !== "decoy")
     ) {
         return;
     }
@@ -1310,7 +1310,7 @@ function refreshClipboardProtectionOnReturn() {
     if (
         document.visibilityState === "visible" &&
         (activeVaultType === "genuine" ||
-         activeVaultType === "decoy")
+            activeVaultType === "decoy")
     ) {
         updateClipboardProtectionStatus();
     }
@@ -1341,7 +1341,16 @@ function lockVault() {
     // Attempt to clear any pending copied password.
     clearPendingClipboardPassword();
 
-    // Clear decrypted credentials from the active session.
+    // Clear sensitive credential fields (best effort).
+    for (const entry of activeVaultEntries) {
+        entry.title = "";
+        entry.username = "";
+        entry.password = "";
+        entry.notes = "";
+    }
+
+    // Release decrypted credential references.
+    activeVaultEntries.length = 0;
     activeVaultEntries = [];
 
     // Reset vault session type.
@@ -1349,6 +1358,7 @@ function lockVault() {
 
     // Clear temporary secret answers (best effort).
     activeVaultAnswers.fill("");
+    activeVaultAnswers.length = 0;
     activeVaultAnswers = [];
 
     // Reset editing state.
@@ -2277,22 +2287,30 @@ async function deriveMasterKey(answers, salt) {
         throw new Error("Salt must be exactly 16 bytes.");
     }
 
-    const combinedSecret = combineSecretAnswers(answers);
-
     const encoder = new TextEncoder();
 
-    const secretBytes = encoder.encode(combinedSecret);
-
-    const passwordKey = await crypto.subtle.importKey(
-        "raw",
-        secretBytes,
-        "PBKDF2",
-        false,
-        ["deriveKey"]
+    const secretBytes = encoder.encode(
+        combineSecretAnswers(answers)
     );
 
-    // Clear the temporary byte buffer.
-    secretBytes.fill(0);
+    let passwordKey;
+
+    try {
+
+        passwordKey = await crypto.subtle.importKey(
+            "raw",
+            secretBytes,
+            "PBKDF2",
+            false,
+            ["deriveKey"]
+        );
+
+    } finally {
+
+        // Clear the temporary byte buffer in every outcome.
+        secretBytes.fill(0);
+
+    }
 
     const masterKey = await crypto.subtle.deriveKey(
         {
@@ -2323,10 +2341,11 @@ async function deriveBackupAuthenticationKey(answers, salt) {
         throw new Error("Authentication salt must be 16 bytes.");
     }
 
-    const combinedSecret = combineSecretAnswers(answers);
-
     const encoder = new TextEncoder();
-    const secretBytes = encoder.encode(combinedSecret);
+
+    const secretBytes = encoder.encode(
+        combineSecretAnswers(answers)
+    );
 
     try {
 
@@ -2337,6 +2356,9 @@ async function deriveBackupAuthenticationKey(answers, salt) {
             false,
             ["deriveKey"]
         );
+
+        // Clear secret bytes immediately after key import.
+        secretBytes.fill(0);
 
         const authenticationKey = await crypto.subtle.deriveKey(
             {
