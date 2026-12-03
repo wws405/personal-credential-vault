@@ -2,6 +2,89 @@
 // Switch between application screens.
 function showScreen(screenId) {
 
+    // Clean up when leaving an unsuccessful unlock.
+    if (
+        activeVaultType === null &&
+        screenId !== "unlockScreen" &&
+        document.getElementById("unlockScreen").classList.contains("active")
+    ) {
+        if (vaultUnlockInProgress) {
+            vaultSessionVersion++;
+        }
+
+        document.getElementById("unlockAnswer1").value = "";
+        document.getElementById("unlockAnswer2").value = "";
+        document.getElementById("unlockAnswer3").value = "";
+    }
+
+    // Clean up when leaving the backup restoration screen.
+    if (
+        screenId !== "restoreBackupScreen" &&
+        document.getElementById("restoreBackupScreen")
+            .classList.contains("active")
+    ) {
+
+        // Invalidate any unfinished restoration operation.
+        if (backupRestoreInProgress) {
+
+            backupRestoreVersion++;
+
+            // Attempt to abort any active restoration transaction.
+            if (activeRestoreTransaction !== null) {
+
+                try {
+
+                    activeRestoreTransaction.abort();
+
+                } catch (error) {
+
+                    // The transaction may have already finished.
+
+                }
+            }
+        }
+
+        // Clear sensitive restoration input fields.
+        document.getElementById("restoreAnswer1").value = "";
+        document.getElementById("restoreAnswer2").value = "";
+        document.getElementById("restoreAnswer3").value = "";
+
+        // Clear the selected backup file.
+        document.getElementById("restoreBackupFile").value = "";
+    }
+
+    // Clean up when leaving the vault setup screen.
+    if (
+        screenId !== "setupScreen" &&
+        document.getElementById("setupScreen")
+            .classList.contains("active")
+    ) {
+
+        // Invalidate any unfinished setup operation.
+        if (vaultSetupInProgress) {
+
+            vaultSetupVersion++;
+
+            // Attempt to abort any active setup transaction.
+            if (activeSetupTransaction !== null) {
+
+                try {
+
+                    activeSetupTransaction.abort();
+
+                } catch (error) {
+
+                    // The transaction may have already finished.
+
+                }
+            }
+        }
+
+        // Clear sensitive setup input fields.
+        clearAnswerFields();
+
+    }
+
     const screens = document.querySelectorAll(".screen");
 
     screens.forEach(function (screen) {
@@ -50,11 +133,21 @@ document.getElementById("exportBackupButton").addEventListener("click", function
 });
 
 document.getElementById("importBackupButton").addEventListener("click", function () {
-    document.getElementById("backupFileInput").click();
+
+    const message = document.getElementById("backupMessage");
+
+    message.style.color = "#d5ad55";
+
+    message.textContent =
+        "Backup restoration is only available on a device without an existing vault.";
+
 });
 
 document.getElementById("backupFileInput").addEventListener("change", function (event) {
-    handleBackupFileSelection(event);
+
+    // Prevent outdated dashboard file selections from opening restoration.
+    event.target.value = "";
+
 });
 
 document.getElementById("credentialSearch").addEventListener("input", function () {
@@ -66,6 +159,22 @@ document.getElementById("lockVaultButton").addEventListener("click", function ()
 });
 
 document.getElementById("cancelCredentialButton").addEventListener("click", function () {
+
+    // Prevent navigation from an inactive vault.
+    if (activeVaultType !== "genuine") {
+        return;
+    }
+
+    // Prevent cancellation while saving.
+    if (credentialSaveInProgress) {
+
+        document.getElementById(
+            "credentialFormMessage"
+        ).textContent = "Saving in progress. Please wait.";
+
+        return;
+    }
+
     showScreen("vaultScreen");
 });
 
@@ -106,6 +215,84 @@ function clearAnswerFields() {
 let activeVaultEntries = [];
 let activeVaultType = null;
 let activeVaultAnswers = [];
+
+let vaultSessionVersion = 0;
+let vaultUnlockInProgress = false;
+let credentialSaveInProgress = false;
+let credentialDeleteInProgress = false;
+let backupExportInProgress = false;
+let backupRestoreInProgress = false;
+let backupRestoreVersion = 0;
+let activeRestoreTransaction = null;
+let vaultSetupInProgress = false;
+let vaultSetupVersion = 0;
+let activeSetupTransaction = null;
+
+// Check whether a setup operation is still valid.
+function isVaultSetupCurrent(operationVersion) {
+
+    return (
+        vaultSetupInProgress &&
+        operationVersion === vaultSetupVersion &&
+        activeVaultType === null &&
+        document.getElementById("setupScreen")
+            .classList.contains("active")
+    );
+
+}
+
+// Stop expired or cancelled setup operations.
+function requireCurrentVaultSetup(operationVersion) {
+
+    if (!isVaultSetupCurrent(operationVersion)) {
+
+        throw new Error("Vault setup has expired.");
+
+    }
+}
+
+// Check whether a restoration operation is still valid.
+function isBackupRestoreCurrent(operationVersion) {
+
+    return (
+        backupRestoreInProgress &&
+        operationVersion === backupRestoreVersion &&
+        activeVaultType === null &&
+        document.getElementById("restoreBackupScreen")
+            .classList.contains("active")
+    );
+
+}
+
+// Stop expired or cancelled restoration operations.
+function requireCurrentBackupRestore(operationVersion) {
+
+    if (!isBackupRestoreCurrent(operationVersion)) {
+
+        throw new Error("Backup restoration has expired.");
+
+    }
+}
+
+// Check whether an operation belongs to the current session.
+function isVaultSessionCurrent(sessionVersion) {
+
+    return (
+        sessionVersion === vaultSessionVersion &&
+        (activeVaultType === "genuine" ||
+            activeVaultType === "decoy")
+    );
+}
+
+// Stop operations belonging to an expired vault session.
+function requireCurrentVaultSession(sessionVersion) {
+
+    if (!isVaultSessionCurrent(sessionVersion)) {
+
+        throw new Error("Vault session has expired.");
+
+    }
+}
 
 let editingCredentialId = null;
 
@@ -165,7 +352,22 @@ function getAllEncryptedRecords(db) {
 
 async function exportEncryptedVaultBackup() {
 
+    // Record the session that initiated the backup export.
+    const exportSessionVersion = vaultSessionVersion;
+
+    // Prevent overlapping backup and credential operations.
+    if (
+        backupExportInProgress ||
+        credentialSaveInProgress ||
+        credentialDeleteInProgress
+    ) {
+        return;
+    }
+
     let db = null;
+
+    // Activate the backup export operation status.
+    backupExportInProgress = true;
 
     try {
 
@@ -180,6 +382,9 @@ async function exportEncryptedVaultBackup() {
         // Open the vault database.
         db = await openVaultDatabase();
 
+        // Confirm the original export session is still valid.
+        requireCurrentVaultSession(exportSessionVersion);
+
         // Retrieve vault configuration.
         const config = await getVaultData(
             db,
@@ -187,12 +392,18 @@ async function exportEncryptedVaultBackup() {
             "primary"
         );
 
+        // Confirm the session after retrieving the vault configuration.
+        requireCurrentVaultSession(exportSessionVersion);
+
         if (!config || !config.verification) {
             throw new Error("Vault configuration is unavailable.");
         }
 
         // Retrieve all encrypted genuine credentials.
         const encryptedRecords = await getAllEncryptedRecords(db);
+
+        // Confirm the session after retrieving encrypted credentials.
+        requireCurrentVaultSession(exportSessionVersion);
 
         // Prepare the backup package.
         const backupData = {
@@ -210,6 +421,9 @@ async function exportEncryptedVaultBackup() {
                 activeVaultAnswers
             );
 
+        // Confirm the session after backup authentication.
+        requireCurrentVaultSession(exportSessionVersion);
+
         // Convert backup package into JSON.
         const backupJSON = JSON.stringify(
             backupData,
@@ -223,28 +437,52 @@ async function exportEncryptedVaultBackup() {
             { type: "application/json" }
         );
 
-        const downloadURL = URL.createObjectURL(blob);
-
         const downloadLink = document.createElement("a");
 
-        downloadLink.href = downloadURL;
+        const downloadURL = URL.createObjectURL(blob);
 
-        downloadLink.download =
-            "PersonalCredentialVault-Backup-" +
-            new Date().toISOString().slice(0, 10) +
-            ".json";
+        try {
 
-        document.body.appendChild(downloadLink);
+            downloadLink.href = downloadURL;
 
-        downloadLink.click();
+            downloadLink.download =
+                "PersonalCredentialVault-Backup-" +
+                new Date().toISOString().slice(0, 10) +
+                ".json";
 
-        document.body.removeChild(downloadLink);
+            // Final session validation before initiating the download.
+            requireCurrentVaultSession(exportSessionVersion);
 
-        URL.revokeObjectURL(downloadURL);
+            document.body.appendChild(downloadLink);
 
-        alert("Authenticated encrypted vault backup exported successfully.");
+            downloadLink.click();
+
+        } finally {
+
+            // Always remove the temporary download link.
+            downloadLink.remove();
+
+            // Always release the temporary download URL.
+            URL.revokeObjectURL(downloadURL);
+
+        }
+
+        // Display notification only for the original active session.
+        if (isVaultSessionCurrent(exportSessionVersion)) {
+
+            alert(
+                "Encrypted backup download initiated.\n\n" +
+                "Please verify that the backup file has been saved."
+            );
+
+        }
 
     } catch (error) {
+
+        // Ignore errors from expired export sessions.
+        if (!isVaultSessionCurrent(exportSessionVersion)) {
+            return;
+        }
 
         console.error("Vault backup export error:", error);
 
@@ -252,10 +490,22 @@ async function exportEncryptedVaultBackup() {
 
     } finally {
 
+        // Release the backup export operation status.
+        backupExportInProgress = false;
+
         if (db) {
             db.close();
         }
 
+        // Check inactivity after any blocking notification.
+        if (
+            isVaultSessionCurrent(exportSessionVersion) &&
+            autoLockEnabled &&
+            lastActivityAt !== 0 &&
+            Date.now() - lastActivityAt >= AUTO_LOCK_TIME
+        ) {
+            lockVault();
+        }
     }
 }
 
@@ -403,7 +653,11 @@ function validateVaultBackup(backup) {
 
 
 
-async function verifyBackupIntegrity(backup, answers) {
+async function verifyBackupIntegrity(
+    backup,
+    answers,
+    restoreOperationVersion
+) {
 
     // Step 1: Authenticate the complete backup.
     await verifyBackupAuthenticationManifest(
@@ -411,11 +665,17 @@ async function verifyBackupIntegrity(backup, answers) {
         answers
     );
 
+    // Validate after authenticating the backup.
+    requireCurrentBackupRestore(restoreOperationVersion);
+
     // Step 2: Verify the genuine vault marker.
     const isGenuineVault = await verifyVaultAnswers(
         backup.vaultConfig.verification,
         answers
     );
+
+    // Validate after verifying the genuine vault.
+    requireCurrentBackupRestore(restoreOperationVersion);
 
     if (!isGenuineVault) {
         throw new Error("Backup verification failed.");
@@ -424,22 +684,50 @@ async function verifyBackupIntegrity(backup, answers) {
     // Step 3: Decrypt and verify every credential.
     for (const record of backup.encryptedRecords) {
 
-        const credential = await decryptCredential(
-            record.encryptedData,
-            answers
-        );
+        let credential = null;
 
-        // Check decrypted credential structure.
-        if (
-            !credential ||
-            typeof credential !== "object" ||
-            Array.isArray(credential) ||
-            typeof credential.title !== "string" ||
-            typeof credential.username !== "string" ||
-            typeof credential.password !== "string" ||
-            typeof credential.notes !== "string"
-        ) {
-            throw new Error("Invalid credential data.");
+        try {
+
+            // Validate before decrypting each credential.
+            requireCurrentBackupRestore(restoreOperationVersion);
+
+            credential = await decryptCredential(
+                record.encryptedData,
+                answers
+            );
+
+            // Validate after decrypting each credential.
+            requireCurrentBackupRestore(restoreOperationVersion);
+
+            // Check decrypted credential structure.
+            if (
+                !credential ||
+                typeof credential !== "object" ||
+                Array.isArray(credential) ||
+                typeof credential.title !== "string" ||
+                typeof credential.username !== "string" ||
+                typeof credential.password !== "string" ||
+                typeof credential.notes !== "string"
+            ) {
+                throw new Error("Invalid credential data.");
+            }
+
+        } finally {
+
+            // Clear temporary decrypted credential references.
+            if (
+                credential &&
+                typeof credential === "object" &&
+                !Array.isArray(credential)
+            ) {
+                credential.title = "";
+                credential.username = "";
+                credential.password = "";
+                credential.notes = "";
+            }
+
+            credential = null;
+
         }
     }
 
@@ -523,10 +811,15 @@ async function handleBackupFileSelection(event) {
 async function restoreEncryptedVaultBackup(
     file,
     messageElement,
-    answers
+    answers,
+    restoreOperationVersion
 ) {
 
     let db = null;
+
+    const message =
+        messageElement ||
+        document.getElementById("backupMessage");
 
     if (
         !Array.isArray(answers) ||
@@ -540,10 +833,6 @@ async function restoreEncryptedVaultBackup(
         return false;
     }
 
-    const message =
-        messageElement ||
-        document.getElementById("backupMessage");
-
     try {
 
         message.style.color = "#d5ad55";
@@ -552,14 +841,27 @@ async function restoreEncryptedVaultBackup(
         // Read and validate the backup.
         const backup = await readAndValidateVaultBackup(file);
 
+        // Confirm the restoration operation is still valid.
+        requireCurrentBackupRestore(restoreOperationVersion);
+
         // Verify the original three secret answers
         // and decrypt every credential before restoration.
         message.textContent = "Verifying encrypted backup...";
 
-        await verifyBackupIntegrity(backup, answers);
+        await verifyBackupIntegrity(
+            backup,
+            answers,
+            restoreOperationVersion
+        );
+
+        // Confirm the operation after backup authentication.
+        requireCurrentBackupRestore(restoreOperationVersion);
 
         // Only open the database after integrity verification.
         db = await openVaultDatabase();
+
+        // Confirm the restoration operation after database opening.
+        requireCurrentBackupRestore(restoreOperationVersion);
 
         // Check whether a vault already exists.
         const existingConfig = await getVaultData(
@@ -568,13 +870,22 @@ async function restoreEncryptedVaultBackup(
             "primary"
         );
 
+        // Validate after retrieving the existing configuration.
+        requireCurrentBackupRestore(restoreOperationVersion);
+
         const existingDecoy = await getVaultData(
             db,
             "decoyRecords",
             "primary"
         );
 
+        // Validate after retrieving existing decoy data.
+        requireCurrentBackupRestore(restoreOperationVersion);
+
         const existingCredentials = await getAllEncryptedRecords(db);
+
+        // Validate after retrieving existing encrypted credentials.
+        requireCurrentBackupRestore(restoreOperationVersion);
 
         if (
             existingConfig ||
@@ -585,16 +896,22 @@ async function restoreEncryptedVaultBackup(
                 "A vault already exists on this device."
             );
         }
-
         // Generate fresh fictional decoy credentials.
         const decoyEntries = generateDecoyCredentials();
+
+        // Validate before initiating database restoration.
+        requireCurrentBackupRestore(restoreOperationVersion);
 
         // Restore all vault data in one transaction.
         await restoreVaultDatabase(
             db,
             backup,
-            decoyEntries
+            decoyEntries,
+            restoreOperationVersion
         );
+
+        // Validate after database restoration.
+        requireCurrentBackupRestore(restoreOperationVersion);
 
         message.style.color = "#70d69b";
         message.textContent =
@@ -603,6 +920,11 @@ async function restoreEncryptedVaultBackup(
         return true;
 
     } catch (error) {
+
+        // Ignore errors from expired restoration operations.
+        if (!isBackupRestoreCurrent(restoreOperationVersion)) {
+            return false;
+        }
 
         console.error("Vault restoration error:", error);
 
@@ -632,6 +954,16 @@ async function restoreEncryptedVaultBackup(
 
 async function handleRestoreBackupSelection() {
 
+    // Prevent overlapping setup, unlock and restoration operations.
+    if (
+        backupRestoreInProgress ||
+        vaultSetupInProgress ||
+        vaultUnlockInProgress ||
+        activeVaultType !== null
+    ) {
+        return;
+    }
+
     const fileInput = document.getElementById("restoreBackupFile");
     const message = document.getElementById("restoreBackupMessage");
 
@@ -645,11 +977,18 @@ async function handleRestoreBackupSelection() {
         answer3.value
     ];
 
-    const clearRestoreAnswers = function () {
-        answer1.value = "";
-        answer2.value = "";
-        answer3.value = "";
+    const clearRestoreAnswers = function (clearInputs = true) {
+
+        if (clearInputs) {
+            answer1.value = "";
+            answer2.value = "";
+            answer3.value = "";
+        }
+
+        // Best-effort clearing of temporary answer references.
         answers.fill("");
+        answers.length = 0;
+
     };
 
     const file = fileInput.files[0];
@@ -671,12 +1010,21 @@ async function handleRestoreBackupSelection() {
         return;
     }
 
+    // Activate the restoration operation status.
+    backupRestoreInProgress = true;
+
+    // Record the version of this restoration operation.
+    const restoreOperationVersion = ++backupRestoreVersion;
+
     try {
 
         message.textContent = "Checking backup file...";
 
         // Validate the backup.
         const backup = await readAndValidateVaultBackup(file);
+
+        // Confirm the restoration operation is still valid.
+        requireCurrentBackupRestore(restoreOperationVersion);
 
         const recordCount = backup.encryptedRecords.length;
 
@@ -690,6 +1038,9 @@ async function handleRestoreBackupSelection() {
             "Continue?"
         );
 
+        // Confirm the operation is still valid after confirmation.
+        requireCurrentBackupRestore(restoreOperationVersion);
+
         if (!confirmed) {
             message.textContent = "Restoration cancelled.";
             return;
@@ -699,23 +1050,29 @@ async function handleRestoreBackupSelection() {
         const restored = await restoreEncryptedVaultBackup(
             file,
             message,
-            answers
+            answers,
+            restoreOperationVersion
         );
+
+        // Validate the operation after restoration.
+        requireCurrentBackupRestore(restoreOperationVersion);
 
         if (!restored) {
             return;
         }
 
-        message.textContent =
-            "Vault restored successfully. Returning to Welcome screen...";
+        // Return immediately without delayed navigation.
+        fileInput.value = "";
+        message.textContent = "";
 
-        setTimeout(function () {
-            fileInput.value = "";
-            message.textContent = "";
-            showScreen("welcomeScreen");
-        }, 1800);
+        showScreen("welcomeScreen");
 
     } catch (error) {
+
+        // Ignore errors from expired restoration operations.
+        if (!isBackupRestoreCurrent(restoreOperationVersion)) {
+            return;
+        }
 
         console.error("Restore screen error:", error);
 
@@ -725,7 +1082,13 @@ async function handleRestoreBackupSelection() {
 
     } finally {
 
-        clearRestoreAnswers();
+        // Clear input fields only for the current restoration operation.
+        clearRestoreAnswers(
+            isBackupRestoreCurrent(restoreOperationVersion)
+        );
+
+        // Release the restoration operation status.
+        backupRestoreInProgress = false;
 
     }
 }
@@ -1331,6 +1694,9 @@ window.addEventListener(
 
 function lockVault() {
 
+    // Invalidate unfinished operations from the previous session.
+    vaultSessionVersion++;
+
     stopAutoLockTimer();
 
     lastActivityAt = 0;
@@ -1410,6 +1776,14 @@ function lockVault() {
 // Prevent adding credentials while the decoy vault is displayed.
 
 function openAddCredentialScreen() {
+    // Prevent opening another form during credential operations.
+    if (
+        credentialSaveInProgress ||
+        credentialDeleteInProgress ||
+        backupExportInProgress
+    ) {
+        return;
+    }
 
     if (activeVaultType !== "genuine") {
         document.getElementById("unlockMessage").textContent = "";
@@ -1437,6 +1811,14 @@ function openAddCredentialScreen() {
 
 
 function editCredential(credentialId) {
+    // Prevent editing during credential or backup operations.
+    if (
+        credentialSaveInProgress ||
+        credentialDeleteInProgress ||
+        backupExportInProgress
+    ) {
+        return;
+    }
 
     // Only genuine vault sessions can edit credentials.
     if (activeVaultType !== "genuine") {
@@ -1486,9 +1868,21 @@ function editCredential(credentialId) {
 
 async function deleteCredential(credentialId) {
 
+    // Record the session that initiated this deletion.
+    const deleteSessionVersion = vaultSessionVersion;
+
     // Only genuine vault sessions can delete credentials.
     if (activeVaultType !== "genuine") {
         alert("This vault session is read-only.");
+        return;
+    }
+
+    // Prevent overlapping credential operations.
+    if (
+        credentialDeleteInProgress ||
+        credentialSaveInProgress ||
+        backupExportInProgress
+    ) {
         return;
     }
 
@@ -1506,18 +1900,48 @@ async function deleteCredential(credentialId) {
         'Delete "' + entry.title + '" permanently?'
     );
 
+    // Ensure the original session is still active.
+    if (!isVaultSessionCurrent(deleteSessionVersion)) {
+        return;
+    }
+
+    // Check inactivity in case the confirmation delayed auto-lock.
+    if (
+        autoLockEnabled &&
+        lastActivityAt !== 0 &&
+        Date.now() - lastActivityAt >= AUTO_LOCK_TIME
+    ) {
+        lockVault();
+        return;
+    }
+
     if (!confirmed) {
         return;
     }
 
     let db = null;
 
+    // Activate the deletion operation status.
+    credentialDeleteInProgress = true;
+
     try {
 
         db = await openVaultDatabase();
 
+        // Confirm the original vault session is still valid.
+        requireCurrentVaultSession(deleteSessionVersion);
+
         // Delete the encrypted record from IndexedDB.
         await deleteEncryptedRecord(db, credentialId);
+
+        // Prevent an expired deletion from modifying the active session.
+        requireCurrentVaultSession(deleteSessionVersion);
+
+        // Clear sensitive fields from the deleted credential.
+        entry.title = "";
+        entry.username = "";
+        entry.password = "";
+        entry.notes = "";
 
         // Remove it from the current session.
         activeVaultEntries = activeVaultEntries.filter(
@@ -1529,11 +1953,19 @@ async function deleteCredential(credentialId) {
 
     } catch (error) {
 
+        // Ignore errors from expired vault sessions.
+        if (!isVaultSessionCurrent(deleteSessionVersion)) {
+            return;
+        }
+
         console.error("Credential deletion error:", error);
 
         alert("Unable to delete this credential. Please try again.");
 
     } finally {
+
+        // Release the deletion operation status.
+        credentialDeleteInProgress = false;
 
         if (db) {
             db.close();
@@ -1552,6 +1984,21 @@ document.getElementById("setupForm").addEventListener(
 
         event.preventDefault();
 
+        // Prevent overlapping setup and restoration operations.
+        if (
+            vaultSetupInProgress ||
+            backupRestoreInProgress ||
+            vaultUnlockInProgress ||
+            activeVaultType !== null
+        ) {
+            return;
+        }
+
+        vaultSetupInProgress = true;
+
+        // Record the version of this setup operation.
+        const setupOperationVersion = ++vaultSetupVersion;
+
         const message = document.getElementById("setupMessage");
 
         const answers = [
@@ -1561,7 +2008,7 @@ document.getElementById("setupForm").addEventListener(
         ];
 
         let db = null;
-        let configSaved = false;
+
 
         message.style.color = "#d5ad55";
         message.textContent = "Creating your secure vault...";
@@ -1578,9 +2025,14 @@ document.getElementById("setupForm").addEventListener(
                 answer => answer.trim().normalize("NFC")
             );
 
-            if (
-                new Set(normalizedAnswers).size !== 3
-            ) {
+            const uniqueAnswerCount =
+                new Set(normalizedAnswers).size;
+
+            // Clear temporary normalized answer references.
+            normalizedAnswers.fill("");
+            normalizedAnswers.length = 0;
+
+            if (uniqueAnswerCount !== 3) {
                 throw new Error(
                     "Please use three different answers."
                 );
@@ -1589,6 +2041,9 @@ document.getElementById("setupForm").addEventListener(
             // 3. Open the IndexedDB database.
             db = await openVaultDatabase();
 
+            // Confirm the setup operation is still valid.
+            requireCurrentVaultSetup(setupOperationVersion);
+
             // 4. Check whether a genuine vault already exists.
             const existingConfig = await getVaultData(
                 db,
@@ -1596,11 +2051,17 @@ document.getElementById("setupForm").addEventListener(
                 "primary"
             );
 
+            // Validate after retrieving the configuration.
+            requireCurrentVaultSetup(setupOperationVersion);
+
             const existingDecoy = await getVaultData(
                 db,
                 "decoyRecords",
                 "primary"
             );
+
+            // Validate after retrieving decoy data.
+            requireCurrentVaultSetup(setupOperationVersion);
 
             if (existingConfig || existingDecoy) {
                 throw new Error(
@@ -1612,6 +2073,9 @@ document.getElementById("setupForm").addEventListener(
             const verification = await createVaultVerification(
                 answers
             );
+
+            // Validate the setup operation after encryption.
+            requireCurrentVaultSetup(setupOperationVersion);
 
             // 6. Prepare the genuine vault configuration.
             const vaultConfig = {
@@ -1628,51 +2092,37 @@ document.getElementById("setupForm").addEventListener(
                 id: "primary",
                 entries: decoyEntries
             };
+            // 8. Validate before initiating vault creation.
+            requireCurrentVaultSetup(setupOperationVersion);
 
-            // 8. Save genuine vault configuration.
-            await saveVaultData(
+            // 9. Save configuration and decoy data atomically.
+            await createVaultDatabase(
                 db,
-                "vaultConfig",
-                vaultConfig
+                vaultConfig,
+                decoyRecord,
+                setupOperationVersion
             );
 
-            configSaved = true;
+            // Validate after the database transaction.
+            requireCurrentVaultSetup(setupOperationVersion);
 
-            // 9. Save decoy data in its separate store.
-            await saveVaultData(
-                db,
-                "decoyRecords",
-                decoyRecord
-            );
+            // 10. Complete setup without delayed navigation.
+            if (
+                document.getElementById("setupScreen")
+                    .classList.contains("active")
+            ) {
 
-            // 10. Clear answer fields.
-            clearAnswerFields();
+                clearAnswerFields();
 
-            message.style.color = "#70d69b";
-            message.textContent =
-                "Your vault has been created successfully. " +
-                "Your three answers are required to unlock it.";
-            setTimeout(function () {
                 showScreen("welcomeScreen");
-            }, 2000);
+
+            }
 
         } catch (error) {
 
-            // If decoy storage fails after configuration storage,
-            // remove the incomplete configuration.
-            if (db && configSaved) {
-                try {
-                    await deleteVaultData(
-                        db,
-                        "vaultConfig",
-                        "primary"
-                    );
-                } catch (cleanupError) {
-                    console.error(
-                        "Vault setup cleanup error:",
-                        cleanupError
-                    );
-                }
+            // Ignore errors from expired setup operations.
+            if (!isVaultSetupCurrent(setupOperationVersion)) {
+                return;
             }
 
             message.style.color = "#ff7777";
@@ -1688,8 +2138,17 @@ document.getElementById("setupForm").addEventListener(
             }
 
 
+            // Clear input fields only for the current setup operation.
+            if (isVaultSetupCurrent(setupOperationVersion)) {
+                clearAnswerFields();
+            }
+
             // Best-effort clearing of answer references.
             answers.fill("");
+            answers.length = 0;
+
+            // Release the vault setup operation status.
+            vaultSetupInProgress = false;
         }
 
     }
@@ -1707,6 +2166,21 @@ document.getElementById("unlockForm").addEventListener(
     async function (event) {
 
         event.preventDefault();
+
+        // Prevent overlapping unlock, setup and restoration operations.
+        if (
+            vaultUnlockInProgress ||
+            vaultSetupInProgress ||
+            backupRestoreInProgress ||
+            activeVaultType !== null
+        ) {
+            return;
+        }
+
+        vaultUnlockInProgress = true;
+
+        // Assign a unique version to this unlock attempt.
+        const unlockVersion = ++vaultSessionVersion;
 
         const message = document.getElementById("unlockMessage");
 
@@ -1770,11 +2244,21 @@ document.getElementById("unlockForm").addEventListener(
                 genuineVaultOpened = false;
             }
 
+            // Stop if the unlock attempt is no longer valid.
+            if (unlockVersion !== vaultSessionVersion) {
+                return;
+            }
+
             // 6. Correct answers: decrypt genuine credentials.
             if (genuineVaultOpened) {
 
                 const encryptedRecords =
                     await getAllEncryptedRecords(db);
+
+                // Stop if the unlock attempt has expired.
+                if (unlockVersion !== vaultSessionVersion) {
+                    return;
+                }
 
                 const genuineEntries = [];
 
@@ -1789,6 +2273,27 @@ document.getElementById("unlockForm").addEventListener(
                             record.encryptedData,
                             answers
                         );
+
+                        // Stop if the unlock attempt has expired during decryption.
+                        if (unlockVersion !== vaultSessionVersion) {
+
+                            credential.title = "";
+                            credential.username = "";
+                            credential.password = "";
+                            credential.notes = "";
+
+                            // Clear any credentials already decrypted.
+                            for (const entry of genuineEntries) {
+                                entry.title = "";
+                                entry.username = "";
+                                entry.password = "";
+                                entry.notes = "";
+                            }
+
+                            genuineEntries.length = 0;
+
+                            return;
+                        }
 
 
                         genuineEntries.push({
@@ -1818,11 +2323,31 @@ document.getElementById("unlockForm").addEventListener(
 
                 }
 
+                // Final validation before activating the genuine vault.
+                if (unlockVersion !== vaultSessionVersion) {
+
+                    for (const entry of genuineEntries) {
+                        entry.title = "";
+                        entry.username = "";
+                        entry.password = "";
+                        entry.notes = "";
+                    }
+
+                    genuineEntries.length = 0;
+
+                    return;
+                }
+
                 activeVaultEntries = genuineEntries;
                 activeVaultType = "genuine";
                 activeVaultAnswers = [...answers];
 
             } else {
+
+                // Final validation before activating the decoy vault.
+                if (unlockVersion !== vaultSessionVersion) {
+                    return;
+                }
 
                 // 7. Other answers: display fictional decoy data.
                 activeVaultEntries = decoyRecord.entries.map(entry => ({
@@ -1858,6 +2383,11 @@ document.getElementById("unlockForm").addEventListener(
 
         } catch (error) {
 
+            // Ignore errors from cancelled unlock attempts.
+            if (unlockVersion !== vaultSessionVersion) {
+                return;
+            }
+
             // Clear any partially loaded session data.
             activeVaultEntries = [];
             activeVaultType = null;
@@ -1882,11 +2412,17 @@ document.getElementById("unlockForm").addEventListener(
                 db.close();
             }
 
-            // Clear secret answer input fields in every outcome.
-            clearAnswerFields();
+            // Clear input fields only if this unlock attempt is still current.
+            if (unlockVersion === vaultSessionVersion) {
+                clearAnswerFields();
+            }
 
-            // Best-effort clearing of answer references.
+            // Always clear temporary answer references.
             answers.fill("");
+            answers.length = 0;
+
+            // Release the unlock operation status.
+            vaultUnlockInProgress = false;
         }
 
     }
@@ -1904,15 +2440,31 @@ document.getElementById("credentialForm").addEventListener(
 
         event.preventDefault();
 
+        // Prevent simultaneous saving operations.
+        if (
+            credentialSaveInProgress ||
+            credentialDeleteInProgress ||
+            backupExportInProgress ||
+            activeVaultType !== "genuine"
+        ) {
+            return;
+        }
+
+        // Record the session that initiated this save operation.
+        const saveSessionVersion = vaultSessionVersion;
+
+        // Preserve the original credential being edited.
+        const saveEditingCredentialId = editingCredentialId;
+
         const message = document.getElementById(
             "credentialFormMessage"
         );
 
-        const title = document.getElementById(
+        let title = document.getElementById(
             "credentialTitle"
         ).value.trim();
 
-        const username = document.getElementById(
+        let username = document.getElementById(
             "credentialUsername"
         ).value.trim();
 
@@ -1920,16 +2472,24 @@ document.getElementById("credentialForm").addEventListener(
             "credentialPassword"
         ).value;
 
-        const notes = document.getElementById(
+        let notes = document.getElementById(
             "credentialNotes"
         ).value.trim();
 
         let db = null;
+        let credential = null;
 
         message.style.color = "#d5ad55";
         message.textContent = "Encrypting and saving...";
 
+        credentialSaveInProgress = true;
+
         try {
+
+            // Prevent form changes while saving.
+            for (const control of document.getElementById("credentialForm").elements) {
+                control.disabled = true;
+            }
 
             // Only the genuine vault can save credentials.
             if (activeVaultType !== "genuine") {
@@ -1957,13 +2517,13 @@ document.getElementById("credentialForm").addEventListener(
             }
 
             // Find the original credential if editing.
-            const existingEntry = editingCredentialId
+            const existingEntry = saveEditingCredentialId
                 ? activeVaultEntries.find(
-                    entry => entry.id === editingCredentialId
+                    entry => entry.id === saveEditingCredentialId
                 )
                 : null;
 
-            if (editingCredentialId && !existingEntry) {
+            if (saveEditingCredentialId && !existingEntry) {
                 throw new Error(
                     "The credential being edited could not be found."
                 );
@@ -1972,7 +2532,7 @@ document.getElementById("credentialForm").addEventListener(
             // Prepare the updated credential.
             const now = new Date().toISOString();
 
-            const credential = {
+            credential = {
                 title: title,
                 username: username,
                 password: password,
@@ -1993,10 +2553,13 @@ document.getElementById("credentialForm").addEventListener(
                 activeVaultAnswers
             );
 
+            // Stop saving if the original vault session has expired.
+            requireCurrentVaultSession(saveSessionVersion);
+
             // Keep the existing ID when editing.
             // Generate a new ID only when adding.
             const record = {
-                id: editingCredentialId || crypto.randomUUID(),
+                id: saveEditingCredentialId || crypto.randomUUID(),
                 encryptedData: encryptedData
             };
 
@@ -2004,12 +2567,15 @@ document.getElementById("credentialForm").addEventListener(
             // Open the database.
             db = await openVaultDatabase();
 
+            // Confirm the vault session is still valid.
+            requireCurrentVaultSession(saveSessionVersion);
+
             // Verify that the original record still exists when editing.
-            if (editingCredentialId) {
+            if (saveEditingCredentialId) {
 
                 const storedRecord = await getEncryptedRecord(
                     db,
-                    editingCredentialId
+                    saveEditingCredentialId
                 );
 
                 if (!storedRecord) {
@@ -2019,16 +2585,29 @@ document.getElementById("credentialForm").addEventListener(
                 }
             }
 
+            // Final session validation before writing to the database.
+            requireCurrentVaultSession(saveSessionVersion);
+
             // Save the encrypted record.
             await saveEncryptedRecord(db, record);
 
+            // Prevent an expired operation from updating the active session.
+            requireCurrentVaultSession(saveSessionVersion);
 
-            if (editingCredentialId) {
+
+            if (saveEditingCredentialId) {
 
                 // Update the existing session entry.
                 const entryIndex = activeVaultEntries.findIndex(
-                    entry => entry.id === editingCredentialId
+                    entry => entry.id === saveEditingCredentialId
                 );
+
+                // Prevent updates to an invalid credential index.
+                if (entryIndex === -1) {
+                    throw new Error(
+                        "Credential saved. Please lock and reopen the vault to refresh the credential list."
+                    );
+                }
 
                 activeVaultEntries[entryIndex] = {
                     id: record.id,
@@ -2077,13 +2656,20 @@ document.getElementById("credentialForm").addEventListener(
             // Refresh the dashboard.
             renderCredentialList();
 
-            // Return to the dashboard.
-            setTimeout(function () {
+            // Return immediately to the dashboard if the session is still valid.
+            if (isVaultSessionCurrent(saveSessionVersion)) {
+
                 message.textContent = "";
                 showScreen("vaultScreen");
-            }, 800);
+
+            }
 
         } catch (error) {
+
+            // Ignore errors from expired vault sessions.
+            if (!isVaultSessionCurrent(saveSessionVersion)) {
+                return;
+            }
 
             message.style.color = "#ff7777";
             message.textContent = error.message;
@@ -2095,14 +2681,41 @@ document.getElementById("credentialForm").addEventListener(
 
         } finally {
 
+            // Release the saving operation status.
+            credentialSaveInProgress = false;
+
+            // Restore form controls after saving.
+            for (const control of document.getElementById("credentialForm").elements) {
+                control.disabled = false;
+            }
+
             if (db) {
                 db.close();
             }
 
-            // Clear the password field.
-            document.getElementById(
-                "credentialPassword"
-            ).value = "";
+            // Clear the password field only for the current session.
+            if (isVaultSessionCurrent(saveSessionVersion)) {
+                document.getElementById(
+                    "credentialPassword"
+                ).value = "";
+            }
+
+            // Release temporary credential input references.
+            title = "";
+            username = "";
+            password = "";
+            notes = "";
+
+            // Clear the temporary credential object (best effort).
+            if (credential !== null) {
+
+                credential.title = "";
+                credential.username = "";
+                credential.password = "";
+                credential.notes = "";
+
+                credential = null;
+            }
         }
 
     }
@@ -2841,10 +3454,114 @@ function saveVaultData(db, storeName, record) {
     });
 }
 
+// Create a new vault using one atomic transaction.
+
+function createVaultDatabase(
+    db,
+    vaultConfig,
+    decoyRecord,
+    setupOperationVersion
+) {
+
+    return new Promise((resolve, reject) => {
+
+        requireCurrentVaultSetup(setupOperationVersion);
+
+        const transaction = db.transaction(
+            ["vaultConfig", "encryptedRecords", "decoyRecords"],
+            "readwrite"
+        );
+
+        activeSetupTransaction = transaction;
+
+        let failureReason = null;
+
+        transaction.oncomplete = function () {
+
+            if (activeSetupTransaction === transaction) {
+                activeSetupTransaction = null;
+            }
+
+            resolve(true);
+        };
+
+        transaction.onabort = function () {
+
+            if (activeSetupTransaction === transaction) {
+                activeSetupTransaction = null;
+            }
+
+            reject(
+                failureReason ||
+                transaction.error ||
+                new Error("Vault setup was aborted.")
+            );
+        };
+
+        const configStore =
+            transaction.objectStore("vaultConfig");
+
+        const credentialStore =
+            transaction.objectStore("encryptedRecords");
+
+        const decoyStore =
+            transaction.objectStore("decoyRecords");
+
+        const requests = [
+            configStore.count(),
+            credentialStore.count(),
+            decoyStore.count()
+        ];
+
+        let completedChecks = 0;
+
+        for (const request of requests) {
+
+            request.onsuccess = function () {
+
+                completedChecks++;
+
+                if (completedChecks !== requests.length) {
+                    return;
+                }
+
+                try {
+
+                    requireCurrentVaultSetup(
+                        setupOperationVersion
+                    );
+
+                    // Refuse setup if any vault data exists.
+                    if (
+                        requests.some(item => item.result > 0)
+                    ) {
+                        throw new Error(
+                            "A vault already exists on this device."
+                        );
+                    }
+
+                    // Save both records in the same transaction.
+                    configStore.add(vaultConfig);
+                    decoyStore.add(decoyRecord);
+
+                } catch (error) {
+
+                    failureReason = error;
+                    transaction.abort();
+
+                }
+            };
+        }
+    });
+}
 
 
-
-function restoreVaultDatabase(db, backup, decoyEntries) {
+function restoreVaultDatabase(
+    db,
+    backup,
+    decoyEntries,
+    restoreOperationVersion
+) {
 
     return new Promise((resolve, reject) => {
 
@@ -2852,6 +3569,9 @@ function restoreVaultDatabase(db, backup, decoyEntries) {
             ["vaultConfig", "encryptedRecords", "decoyRecords"],
             "readwrite"
         );
+
+        // Track the active restoration transaction.
+        activeRestoreTransaction = transaction;
 
         const configStore = transaction.objectStore("vaultConfig");
         const credentialStore = transaction.objectStore("encryptedRecords");
@@ -2862,6 +3582,7 @@ function restoreVaultDatabase(db, backup, decoyEntries) {
         let credentialResults;
 
         let completedChecks = 0;
+        let failureReason = null;
 
         function checkDatabaseIsEmpty() {
 
@@ -2871,43 +3592,63 @@ function restoreVaultDatabase(db, backup, decoyEntries) {
                 return;
             }
 
-            // Refuse restoration if any vault data already exists.
-            if (
-                configResult ||
-                decoyResult ||
-                credentialResults.length > 0
-            ) {
+            // Abort the transaction if restoration has been cancelled.
+            if (!isBackupRestoreCurrent(restoreOperationVersion)) {
+
+                failureReason =
+                    new Error("Backup restoration has expired.");
 
                 transaction.abort();
-
-                reject(
-                    new Error(
-                        "A vault already exists on this device."
-                    )
-                );
 
                 return;
             }
 
-            // Restore the original encrypted vault configuration.
-            configStore.put(backup.vaultConfig);
+            // Refuse restoration if any vault data already exists.
+            if (
+                configResult > 0 ||
+                decoyResult > 0 ||
+                credentialResults > 0
+            ) {
 
-            // Restore all encrypted genuine credentials.
-            for (const record of backup.encryptedRecords) {
-                credentialStore.put(record);
+                failureReason = new Error(
+                    "A vault already exists on this device."
+                );
+
+                transaction.abort();
+
+                return;
             }
 
-            // Create fresh fictional decoy credentials.
-            decoyStore.put({
-                id: "primary",
-                entries: decoyEntries
-            });
+            try {
+
+                // Restore the original encrypted vault configuration.
+                configStore.put(backup.vaultConfig);
+
+                // Restore all encrypted genuine credentials.
+                for (const record of backup.encryptedRecords) {
+                    credentialStore.put(record);
+                }
+
+                // Create fresh fictional decoy credentials.
+                decoyStore.put({
+                    id: "primary",
+                    entries: decoyEntries
+                });
+
+            } catch (error) {
+
+                // Preserve the error and abort the entire transaction.
+                failureReason = error;
+
+                transaction.abort();
+
+            }
         }
 
-        // Check all three stores inside this transaction.
-        const configRequest = configStore.get("primary");
-        const decoyRequest = decoyStore.get("primary");
-        const credentialRequest = credentialStore.getAll();
+        // Count all records in all three stores.
+        const configRequest = configStore.count();
+        const decoyRequest = decoyStore.count();
+        const credentialRequest = credentialStore.count();
 
         configRequest.onsuccess = function () {
             configResult = configRequest.result;
@@ -2925,18 +3666,24 @@ function restoreVaultDatabase(db, backup, decoyEntries) {
         };
 
         transaction.oncomplete = function () {
+
+            if (activeRestoreTransaction === transaction) {
+                activeRestoreTransaction = null;
+            }
+
             resolve(true);
         };
 
-        transaction.onerror = function () {
-            reject(
-                transaction.error ||
-                new Error("Unable to restore vault.")
-            );
-        };
+
 
         transaction.onabort = function () {
+
+            if (activeRestoreTransaction === transaction) {
+                activeRestoreTransaction = null;
+            }
+
             reject(
+                failureReason ||
                 transaction.error ||
                 new Error("Vault restoration was aborted.")
             );
