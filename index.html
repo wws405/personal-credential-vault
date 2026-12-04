@@ -1,11 +1,11 @@
-
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<meta http-equiv="Content-Security-Policy" content="
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
     script-src 'self';
     style-src 'self';
@@ -19,447 +19,359 @@
     manifest-src 'self';
 ">
 
-<title>Personal Credential Vault</title>
+    <title>Personal Credential Vault</title>
 
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png" type="image/png">
-<meta name="theme-color" content="#101010">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Credential Vault">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon-192.png" type="image/png">
+    <meta name="theme-color" content="#101010">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Credential Vault">
 
-<link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css">
 
 </head>
 
 <body>
 
-<div class="container">
+    <div class="container">
 
-    <div class="logo">PRIVATE • SECURE • PERSONAL</div>
+        <div class="logo">PRIVATE • SECURE • PERSONAL</div>
 
-    <!-- WELCOME SCREEN -->
-    <section id="welcomeScreen" class="screen active">
+        <!-- WELCOME SCREEN -->
+        <section id="welcomeScreen" class="screen active">
 
-        <h1>Personal Credential Vault</h1>
+            <h1>Personal Credential Vault</h1>
 
-        <p class="subtitle">
-            Your personal space for managing private credentials.
-        </p>
-
-
+            <p class="subtitle">
+                Your personal space for managing private credentials.
+            </p>
 
 
 
-        <button id="setupVaultButton">
-            Set Up New Vault
-        </button>
-
-        <button class="secondary" id="unlockVaultButton">
-             Unlock Existing Vault
-        </button>
 
 
-        <button class="secondary" id="restoreBackupButton">
-            Restore Backup
-        </button>
+            <button id="setupVaultButton">
+                Set Up New Vault
+            </button>
+
+            <button class="secondary" id="unlockVaultButton">
+                Unlock Existing Vault
+            </button>
 
 
-    </section>
+            <button class="secondary" id="restoreBackupButton">
+                Restore Backup
+            </button>
+
+            <div class="app-information" id="appInformation">
+
+                <h3>Application Information</h3>
+
+                <div class="app-info-row">
+                    <span>Application version</span>
+                    <span id="appVersionStatus">Checking...</span>
+                </div>
+
+                <div class="app-info-row">
+                    <span>Active cache version</span>
+                    <span id="cacheVersionStatus">Checking...</span>
+                </div>
+
+                <div class="app-info-row">
+                    <span>Service worker</span>
+                    <span id="serviceWorkerStatus">Checking...</span>
+                </div>
+
+                <div class="app-info-row">
+                    <span>Offline cache</span>
+                    <span id="offlineCacheStatus">Checking...</span>
+                </div>
+
+                <button type="button" class="secondary" id="refreshAppInfoButton">
+                    Refresh Information
+                </button>
+
+            </div>
 
 
-<section id="restoreBackupScreen" class="screen">
-
-    <h1>Restore Vault</h1>
-
-    <p class="subtitle">
-        Restore your encrypted credentials from a backup file.
-    </p>
-
-    <div class="field-group">
-
-        <label for="restoreBackupFile">
-            Select Encrypted Backup
-        </label>
-
-        <input
-            type="file"
-            id="restoreBackupFile"
-            accept=".json,application/json"
-        >
-
-    </div>
+        </section>
 
 
-<div class="field-group">
+        <section id="restoreBackupScreen" class="screen">
 
-    <label for="restoreAnswer1">Secret Answer 1</label>
-    <input
-        type="password"
-        id="restoreAnswer1"
-        placeholder="Enter your original first answer"
-        autocomplete="off"
-        spellcheck="false"
-        autocapitalize="off"
-        autocorrect="off"
-    >
+            <h1>Restore Vault</h1>
 
-</div>
-
-<div class="field-group">
-
-    <label for="restoreAnswer2">Secret Answer 2</label>
-    <input
-        type="password"
-        id="restoreAnswer2"
-        placeholder="Enter your original second answer"
-        autocomplete="off"
-        spellcheck="false"
-        autocapitalize="off"
-        autocorrect="off"
-    >
-
-</div>
-
-<div class="field-group">
-
-    <label for="restoreAnswer3">Secret Answer 3</label>
-    <input
-        type="password"
-        id="restoreAnswer3"
-        placeholder="Enter your original third answer"
-        autocomplete="off"
-        spellcheck="false"
-        autocapitalize="off"
-        autocorrect="off"
-    >
-
-</div>
-
-
-    <button
-    type="button"
-    id="restoreVaultButton"
->
-    Restore Vault
-</button>
-
-    <div id="restoreBackupMessage" class="message"></div>
-
-    <button
-        type="button"
-        class="secondary"
-        id="cancelRestoreButton"
-    >
-        Cancel
-    </button>
-
-</section>
-
-
-    <!-- SETUP SCREEN -->
-    <section id="setupScreen" class="screen">
-
-        <h1>Set Up Your Vault</h1>
-
-        <p class="subtitle">
-            Create three private answers.
-            All three will be required to unlock your vault.
-        </p>
-
-        <form id="setupForm" autocomplete="off">
+            <p class="subtitle">
+                Restore your encrypted credentials from a backup file.
+            </p>
 
             <div class="field-group">
-                <label for="setupAnswer1">Secret Answer 1</label>
-                <input type="password"
-                       id="setupAnswer1"
-                       autocomplete="off"
-                       spellcheck="false"
-                       autocapitalize="off"
-                       autocorrect="off"
-                       required>
+
+                <label for="restoreBackupFile">
+                    Select Encrypted Backup
+                </label>
+
+                <input type="file" id="restoreBackupFile" accept=".json,application/json">
+
+            </div>
+
+
+            <div class="field-group">
+
+                <label for="restoreAnswer1">Secret Answer 1</label>
+                <input type="password" id="restoreAnswer1" placeholder="Enter your original first answer"
+                    autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+
             </div>
 
             <div class="field-group">
-                <label for="setupAnswer2">Secret Answer 2</label>
-                <input type="password"
-                       id="setupAnswer2"
-                       autocomplete="off"
-                       spellcheck="false"
-                       autocapitalize="off"
-                       autocorrect="off"
-                       required>
+
+                <label for="restoreAnswer2">Secret Answer 2</label>
+                <input type="password" id="restoreAnswer2" placeholder="Enter your original second answer"
+                    autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+
             </div>
 
             <div class="field-group">
-                <label for="setupAnswer3">Secret Answer 3</label>
-                <input type="password"
-                       id="setupAnswer3"
-                       autocomplete="off"
-                       spellcheck="false"
-                       autocapitalize="off"
-                       autocorrect="off"
-                       required>
+
+                <label for="restoreAnswer3">Secret Answer 3</label>
+                <input type="password" id="restoreAnswer3" placeholder="Enter your original third answer"
+                    autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+
             </div>
 
-            <button type="submit">Continue</button>
 
-        </form>
+            <button type="button" id="restoreVaultButton">
+                Restore Vault
+            </button>
 
-        <div id="setupMessage" class="message"></div>
+            <div id="restoreBackupMessage" class="message"></div>
 
-        <button class="secondary" id="backToWelcomeButton">
-            Back to Welcome
-        </button>
+            <button type="button" class="secondary" id="cancelRestoreButton">
+                Cancel
+            </button>
 
-    </section>
+        </section>
 
 
-    <!-- UNLOCK SCREEN -->
-    <section id="unlockScreen" class="screen">
+        <!-- SETUP SCREEN -->
+        <section id="setupScreen" class="screen">
 
-        <h1>Welcome Back</h1>
+            <h1>Set Up Your Vault</h1>
 
-        <p class="subtitle">
-            Enter all three private answers to unlock your vault.
-        </p>
+            <p class="subtitle">
+                Create three private answers.
+                All three will be required to unlock your vault.
+            </p>
 
-        <form id="unlockForm" autocomplete="off">
+            <form id="setupForm" autocomplete="off">
 
-            <div class="field-group">
-                <label for="unlockAnswer1">Secret Answer 1</label>
-                <input type="password"
-                       id="unlockAnswer1"
-                       autocomplete="off"
-                       spellcheck="false"
-                       autocapitalize="off"
-                       autocorrect="off"
-                       required>
+                <div class="field-group">
+                    <label for="setupAnswer1">Secret Answer 1</label>
+                    <input type="password" id="setupAnswer1" autocomplete="off" spellcheck="false" autocapitalize="off"
+                        autocorrect="off" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="setupAnswer2">Secret Answer 2</label>
+                    <input type="password" id="setupAnswer2" autocomplete="off" spellcheck="false" autocapitalize="off"
+                        autocorrect="off" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="setupAnswer3">Secret Answer 3</label>
+                    <input type="password" id="setupAnswer3" autocomplete="off" spellcheck="false" autocapitalize="off"
+                        autocorrect="off" required>
+                </div>
+
+                <button type="submit">Continue</button>
+
+            </form>
+
+            <div id="setupMessage" class="message"></div>
+
+            <button class="secondary" id="backToWelcomeButton">
+                Back to Welcome
+            </button>
+
+        </section>
+
+
+        <!-- UNLOCK SCREEN -->
+        <section id="unlockScreen" class="screen">
+
+            <h1>Welcome Back</h1>
+
+            <p class="subtitle">
+                Enter all three private answers to unlock your vault.
+            </p>
+
+            <form id="unlockForm" autocomplete="off">
+
+                <div class="field-group">
+                    <label for="unlockAnswer1">Secret Answer 1</label>
+                    <input type="password" id="unlockAnswer1" autocomplete="off" spellcheck="false" autocapitalize="off"
+                        autocorrect="off" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="unlockAnswer2">Secret Answer 2</label>
+                    <input type="password" id="unlockAnswer2" autocomplete="off" spellcheck="false" autocapitalize="off"
+                        autocorrect="off" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="unlockAnswer3">Secret Answer 3</label>
+                    <input type="password" id="unlockAnswer3" autocomplete="off" spellcheck="false" autocapitalize="off"
+                        autocorrect="off" required>
+                </div>
+
+                <button type="submit">Unlock Vault</button>
+
+            </form>
+
+            <div id="unlockMessage" class="message"></div>
+
+            <button class="secondary" id="backToWelcomeButton2">
+                Back to Welcome
+            </button>
+
+        </section>
+
+        <!-- VAULT DASHBOARD SCREEN -->
+        <section id="vaultScreen" class="screen">
+
+            <div class="vault-header">
+                <h1>My Vault</h1>
             </div>
 
-            <div class="field-group">
-                <label for="unlockAnswer2">Secret Answer 2</label>
-                <input type="password"
-                       id="unlockAnswer2"
-                       autocomplete="off"
-                       spellcheck="false"
-                       autocapitalize="off"
-                       autocorrect="off"
-                       required>
+            <p class="subtitle">
+                Your private credential collection.
+            </p>
+
+            <div class="vault-count" id="vaultCount">
+                0 saved credentials
             </div>
 
-            <div class="field-group">
-                <label for="unlockAnswer3">Secret Answer 3</label>
-                <input type="password"
-                       id="unlockAnswer3"
-                       autocomplete="off"
-                       spellcheck="false"
-                       autocapitalize="off"
-                       autocorrect="off"
-                       required>
+            <input type="search" id="credentialSearch" class="search-input" placeholder="Search your credentials..."
+                autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off">
+
+
+            <button id="addNewCredentialButton">
+                + Add New Credential
+            </button>
+
+            <button class="secondary" id="exportBackupButton">
+                Export Encrypted Backup
+            </button>
+
+
+            <input type="file" id="backupFileInput" accept=".json,application/json" class="hidden-file-input">
+
+            <button class="secondary" id="importBackupButton">
+                Import Backup
+            </button>
+
+            <div id="backupMessage" class="message"></div>
+
+            <div class="clipboard-protection">
+
+                <strong>Clipboard Protection</strong>
+
+                <div id="clipboardProtectionStatus" class="message">
+                    Checking permission...
+                </div>
+
+                <button class="secondary" id="enableClipboardProtectionButton" type="button" hidden>
+                    Enable Clipboard Protection
+                </button>
+
             </div>
 
-            <button type="submit">Unlock Vault</button>
 
-        </form>
+            <div id="credentialList">
 
-        <div id="unlockMessage" class="message"></div>
+                <div class="empty-state">
+                    <strong>Your vault is empty</strong>
+                    Your saved accounts will appear here.
+                    Start by adding your first credential.
+                </div>
 
-        <button class="secondary" id="backToWelcomeButton2">
-            Back to Welcome
-        </button>
+            </div>
 
-    </section>
+            <button class="secondary" id="lockVaultButton">
+                Lock Vault
+            </button>
 
-    <!-- VAULT DASHBOARD SCREEN -->
-<section id="vaultScreen" class="screen">
-
-    <div class="vault-header">
-        <h1>My Vault</h1>
-    </div>
-
-    <p class="subtitle">
-        Your private credential collection.
-    </p>
-
-    <div class="vault-count" id="vaultCount">
-        0 saved credentials
-    </div>
-
-   <input
-    type="search"
-    id="credentialSearch"
-    class="search-input"
-    placeholder="Search your credentials..."
-    autocomplete="off"
-    spellcheck="false"
-    autocapitalize="off"
-    autocorrect="off"
->
-
-    
-<button id="addNewCredentialButton">
-    + Add New Credential
-</button>
-
-<button
-    class="secondary"
-    id="exportBackupButton"
->
-    Export Encrypted Backup
-</button>
+        </section>
 
 
-<input
-    type="file"
-    id="backupFileInput"
-    accept=".json,application/json"
-    class="hidden-file-input"
->
+        <!-- ADD CREDENTIAL SCREEN -->
+        <section id="addCredentialScreen" class="screen">
 
-<button
-    class="secondary"
-    id="importBackupButton"
->
-    Import Backup
-</button>
+            <h1>Add Credential</h1>
 
-<div id="backupMessage" class="message"></div>
+            <p class="subtitle">
+                Enter the account details you want to protect.
+            </p>
 
-<div class="clipboard-protection">
+            <form id="credentialForm" autocomplete="off">
 
-    <strong>Clipboard Protection</strong>
+                <div class="field-group">
+                    <label for="credentialTitle">Account Name</label>
+                    <input type="text" id="credentialTitle" placeholder="e.g. Gmail" autocomplete="off"
+                        spellcheck="false" autocapitalize="off" autocorrect="off" required>
+                </div>
 
-    <div id="clipboardProtectionStatus" class="message">
-        Checking permission...
-    </div>
+                <div class="field-group">
+                    <label for="credentialUsername">Username / Email</label>
+                    <input type="text" id="credentialUsername" placeholder="Enter username or email" autocomplete="off"
+                        spellcheck="false" autocapitalize="off" autocorrect="off" required>
+                </div>
 
-    <button
-        class="secondary"
-        id="enableClipboardProtectionButton"
-        type="button"
-        hidden
-    >
-        Enable Clipboard Protection
-    </button>
+                <div class="field-group">
+                    <label for="credentialPassword">Password</label>
+                    <input type="password" id="credentialPassword" placeholder="Enter password"
+                        autocomplete="new-password" spellcheck="false" autocapitalize="off" autocorrect="off" required>
+                </div>
 
-</div>
+                <div class="field-group">
+                    <label for="credentialNotes">Notes (Optional)</label>
+                    <textarea id="credentialNotes" placeholder="Additional information..." autocomplete="off"
+                        spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+                </div>
 
+                <button type="submit">
+                    Save Credential
+                </button>
 
-    <div id="credentialList">
+            </form>
 
-        <div class="empty-state">
-            <strong>Your vault is empty</strong>
-            Your saved accounts will appear here.
-            Start by adding your first credential.
+            <div id="credentialFormMessage" class="message"></div>
+
+            <button class="secondary" id="cancelCredentialButton">
+                Cancel
+            </button>
+
+        </section>
+
+        <div class="notice">
+            <strong>Development version</strong><br>
+            Encryption and local storage tests have passed.
+            Credential management and vault authentication are still being developed.
+            Use fictional data during testing.
+        </div>
+
+        <div class="footer">
+            PERSONAL CREDENTIAL VAULT • VERSION 0.5
         </div>
 
     </div>
 
-    <button class="secondary" id="lockVaultButton">
-    Lock Vault
-    </button>
-
-</section>
-
-
-<!-- ADD CREDENTIAL SCREEN -->
-<section id="addCredentialScreen" class="screen">
-
-    <h1>Add Credential</h1>
-
-    <p class="subtitle">
-        Enter the account details you want to protect.
-    </p>
-
-    <form id="credentialForm" autocomplete="off">
-
-        <div class="field-group">
-            <label for="credentialTitle">Account Name</label>
-            <input
-                type="text"
-                id="credentialTitle"
-                placeholder="e.g. Gmail"
-                autocomplete="off"
-                spellcheck="false"
-                autocapitalize="off"
-                autocorrect="off"
-                required
-            >
-        </div>
-
-        <div class="field-group">
-            <label for="credentialUsername">Username / Email</label>
-            <input
-                type="text"
-                id="credentialUsername"
-                placeholder="Enter username or email"
-                autocomplete="off"
-                spellcheck="false"
-                autocapitalize="off"
-                autocorrect="off"
-                required
-            >
-        </div>
-
-        <div class="field-group">
-            <label for="credentialPassword">Password</label>
-            <input
-                type="password"
-                id="credentialPassword"
-                placeholder="Enter password"
-                autocomplete="new-password"
-                spellcheck="false"
-                autocapitalize="off"
-                autocorrect="off"
-                required
-            >
-        </div>
-
-        <div class="field-group">
-            <label for="credentialNotes">Notes (Optional)</label>
-            <textarea
-                id="credentialNotes"
-                placeholder="Additional information..."
-                autocomplete="off"
-                spellcheck="false"
-                autocapitalize="off"
-                autocorrect="off"
-            ></textarea>
-        </div>
-
-        <button type="submit">
-            Save Credential
-        </button>
-
-    </form>
-
-    <div id="credentialFormMessage" class="message"></div>
-
-    <button
-        class="secondary"
-        id="cancelCredentialButton"
-    >
-        Cancel
-    </button>
-
-</section>
-
-    <div class="notice">
-    <strong>Development version</strong><br>
-    Encryption and local storage tests have passed.
-    Credential management and vault authentication are still being developed.
-    Use fictional data during testing.
-</div>
-
-    <div class="footer">
-        PERSONAL CREDENTIAL VAULT • VERSION 0.5
-    </div>
-
-</div>
-
-<script src="app.js" defer></script>
+    <script src="app.js" defer></script>
 
 </body>
+
 </html>

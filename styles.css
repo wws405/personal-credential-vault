@@ -295,3 +295,45 @@ textarea:focus {
 #enableClipboardProtectionButton[hidden] {
     display: none;
 }
+
+/* Application information panel. */
+.app-information {
+    margin-top: 24px;
+    padding: 16px;
+    border: 1px solid #333333;
+    border-radius: 12px;
+    background: #151515;
+}
+
+.app-information h3 {
+    margin: 0 0 16px;
+    color: #d5ad55;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.app-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid #292929;
+    font-size: 13px;
+    color: #aaaaaa;
+}
+
+.app-info-row span:last-child {
+    color: #d5ad55;
+    font-weight: 500;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+#refreshAppInfoButton {
+    width: 100%;
+    margin-top: 16px;
+    margin-bottom: 0;
+    padding: 10px;
+    font-size: 13px;
+}

@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "personal-credential-vault-v11";
+const CACHE_NAME = "personal-credential-vault-v12";
 
 const APP_FILES = [
     "./",
@@ -134,5 +134,24 @@ self.addEventListener("fetch", function(event) {
         })
 
     );
+
+});
+
+// Report the cache version of this service worker.
+self.addEventListener("message", function (event) {
+
+    if (
+        event.data &&
+        event.data.type === "GET_CACHE_VERSION" &&
+        event.ports &&
+        event.ports[0]
+    ) {
+
+        event.ports[0].postMessage({
+            type: "CACHE_VERSION",
+            cacheName: CACHE_NAME
+        });
+
+    }
 
 });

@@ -4035,3 +4035,201 @@ if ("serviceWorker" in navigator) {
     });
 
 }
+
+// Request the cache name from the controlling service worker.
+function requestActiveCacheName() {
+
+    return new Promise(function (resolve) {
+
+        if (
+            !("serviceWorker" in navigator) ||
+            !navigator.serviceWorker.controller
+        ) {
+            resolve(null);
+            return;
+        }
+
+        const controller = navigator.serviceWorker.controller;
+
+        const channel = new MessageChannel();
+
+        const timeout = setTimeout(function () {
+            finish(null);
+        }, 3000);
+
+        function finish(cacheName) {
+
+            clearTimeout(timeout);
+
+            channel.port1.close();
+            channel.port2.close();
+
+            resolve(cacheName);
+
+        }
+
+        channel.port1.onmessage = function (event) {
+
+            const data = event.data;
+
+            if (
+                data &&
+                data.type === "CACHE_VERSION" &&
+                typeof data.cacheName === "string" &&
+                navigator.serviceWorker.controller === controller
+            ) {
+
+                finish(data.cacheName);
+
+            } else {
+
+                finish(null);
+
+            }
+
+        };
+
+        channel.port1.onmessageerror = function () {
+            finish(null);
+        };
+
+        try {
+
+            controller.postMessage(
+                { type: "GET_CACHE_VERSION" },
+                [channel.port2]
+            );
+
+        } catch (error) {
+
+            finish(null);
+
+        }
+
+    });
+
+}
+
+// Retrieve and display application diagnostics.
+async function updateAppInformation() {
+
+    const appVersionStatus =
+        document.getElementById("appVersionStatus");
+
+    const cacheVersionStatus =
+        document.getElementById("cacheVersionStatus");
+
+    const serviceWorkerStatus =
+        document.getElementById("serviceWorkerStatus");
+
+    const offlineCacheStatus =
+        document.getElementById("offlineCacheStatus");
+
+    appVersionStatus.textContent = "0.5";
+    cacheVersionStatus.textContent = "Checking...";
+    serviceWorkerStatus.textContent = "Checking...";
+    offlineCacheStatus.textContent = "Checking...";
+
+    try {
+
+        if (!("serviceWorker" in navigator)) {
+
+            serviceWorkerStatus.textContent = "Unsupported";
+            cacheVersionStatus.textContent = "Unknown";
+            offlineCacheStatus.textContent = "Unknown";
+
+            return;
+        }
+
+        const controller = navigator.serviceWorker.controller;
+
+        if (!controller) {
+
+            serviceWorkerStatus.textContent = "Not controlling";
+            cacheVersionStatus.textContent = "Unknown";
+            offlineCacheStatus.textContent = "Unknown";
+
+            return;
+        }
+
+        serviceWorkerStatus.textContent = "Active";
+
+        const cacheName = await requestActiveCacheName();
+
+        if (!cacheName) {
+
+            cacheVersionStatus.textContent = "Unknown";
+            offlineCacheStatus.textContent = "Unverified";
+
+            return;
+        }
+
+        cacheVersionStatus.textContent = cacheName.replace(
+            "personal-credential-vault-",
+            ""
+        );
+
+        // Verify the required offline application files.
+        const requiredFiles = [
+            "./",
+            "./index.html",
+            "./app.js",
+            "./styles.css",
+            "./manifest.json",
+            "./icon-192.png",
+            "./icon-512.png"
+        ];
+
+        const cachedFiles = await Promise.all(
+            requiredFiles.map(function (file) {
+
+                return caches.match(
+                    new URL(file, document.baseURI).href,
+                    { cacheName: cacheName }
+                );
+
+            })
+        );
+
+        if (navigator.serviceWorker.controller !== controller) {
+
+            serviceWorkerStatus.textContent = "Changed";
+            cacheVersionStatus.textContent = "Refresh required";
+            offlineCacheStatus.textContent = "Unverified";
+
+            return;
+        }
+
+        const offlineReady = cachedFiles.every(
+            response => response && response.ok
+        );
+
+        offlineCacheStatus.textContent = offlineReady
+            ? "Available"
+            : "Incomplete";
+
+    } catch (error) {
+
+        cacheVersionStatus.textContent = "Unknown";
+        offlineCacheStatus.textContent = "Unverified";
+
+    }
+
+}
+
+// Connect the application information refresh button.
+document.getElementById("refreshAppInfoButton")
+    .addEventListener("click", updateAppInformation);
+
+// Refresh diagnostics when the controlling service worker changes.
+if ("serviceWorker" in navigator) {
+
+    navigator.serviceWorker.addEventListener(
+        "controllerchange",
+        updateAppInformation
+    );
+
+}
+
+// Display application information when the page loads.
+updateAppInformation();
