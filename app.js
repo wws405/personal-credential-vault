@@ -85,6 +85,24 @@ function showScreen(screenId) {
 
     }
 
+    // Clear abandoned credential form data.
+    if (
+        screenId !== "addCredentialScreen" &&
+        document.getElementById("addCredentialScreen")
+            .classList.contains("active")
+    ) {
+        clearCredentialForm();
+    }
+
+    // Mask revealed passwords when leaving the dashboard.
+    if (
+        screenId !== "vaultScreen" &&
+        document.getElementById("vaultScreen")
+            .classList.contains("active")
+    ) {
+        hideAllRevealedPasswords();
+    }
+
     const screens = document.querySelectorAll(".screen");
 
     screens.forEach(function (screen) {
@@ -182,11 +200,42 @@ document.getElementById("cancelCredentialButton").addEventListener("click", func
 // Clear temporary messages.
 function clearAllMessages() {
 
-    document.getElementById("setupMessage").textContent = "";
-    document.getElementById("unlockMessage").textContent = "";
+    const messageIds = [
+        "setupMessage",
+        "unlockMessage",
+        "restoreBackupMessage",
+        "credentialFormMessage",
+        "backupMessage"
+    ];
+
+    messageIds.forEach(function (id) {
+
+        const message = document.getElementById(id);
+
+        if (message) {
+            message.textContent = "";
+        }
+
+    });
 
 }
 
+// Clear sensitive credential form data.
+function clearCredentialForm() {
+
+    document.getElementById("credentialForm").reset();
+
+    editingCredentialId = null;
+
+    document.querySelector(
+        '#credentialForm button[type="submit"]'
+    ).textContent = "Save Credential";
+
+    document.getElementById(
+        "credentialFormMessage"
+    ).textContent = "";
+
+}
 
 // Clear all answer fields.
 function clearAnswerFields() {
@@ -1095,6 +1144,7 @@ async function handleRestoreBackupSelection() {
 
 // Clipboard security settings.
 const CLIPBOARD_CLEAR_TIME = 30 * 1000;
+const CLIPBOARD_RETRY_LIMIT = 2 * 60 * 1000;
 
 let clipboardClearTimer = null;
 let clipboardCopyVersion = 0;
@@ -1217,7 +1267,7 @@ async function clearCopiedPassword(value, copyVersion) {
 
     // Prevent overlapping clipboard clearing operations.
     if (clipboardClearInProgress) {
-        return;
+        return "retry";
     }
 
     clipboardClearInProgress = true;
@@ -1226,15 +1276,15 @@ async function clearCopiedPassword(value, copyVersion) {
 
         // Ignore outdated copy operations.
         if (copyVersion !== clipboardCopyVersion) {
-            return;
+            return "finished";
         }
 
-        // Only attempt clipboard access while the app is active.
+        // Only access the clipboard while the app is active.
         if (
             document.visibilityState !== "visible" ||
             !document.hasFocus()
         ) {
-            return;
+            return "retry";
         }
 
         // Avoid requesting new clipboard permissions.
@@ -1243,25 +1293,44 @@ async function clearCopiedPassword(value, copyVersion) {
         });
 
         if (permission.state !== "granted") {
-            return;
+            return "retry";
+        }
+
+        if (
+            document.visibilityState !== "visible" ||
+            !document.hasFocus()
+        ) {
+            return "retry";
         }
 
         const currentValue = await navigator.clipboard.readText();
 
-        // Check that the clipboard still contains the copied password.
-        if (
-            copyVersion === clipboardCopyVersion &&
-            currentValue === value &&
-            document.visibilityState === "visible" &&
-            document.hasFocus()
-        ) {
-            await navigator.clipboard.writeText("");
+        // Ignore outdated copy operations.
+        if (copyVersion !== clipboardCopyVersion) {
+            return "finished";
         }
+
+        // Preserve unrelated clipboard content.
+        if (currentValue !== value) {
+            return "finished";
+        }
+
+        // Recheck application visibility before clearing.
+        if (
+            document.visibilityState !== "visible" ||
+            !document.hasFocus()
+        ) {
+            return "retry";
+        }
+
+        await navigator.clipboard.writeText("");
+
+        return "finished";
 
     } catch (error) {
 
-        // Clipboard access may be restricted by the browser.
-        // Leave clipboard contents unchanged.
+        // Clipboard access may be temporarily restricted.
+        return "retry";
 
     } finally {
 
@@ -1270,7 +1339,7 @@ async function clearCopiedPassword(value, copyVersion) {
     }
 }
 
-function clearPendingClipboardPassword() {
+async function clearPendingClipboardPassword(force = false) {
 
     // Cancel the existing clipboard timer.
     if (clipboardClearTimer !== null) {
@@ -1278,24 +1347,86 @@ function clearPendingClipboardPassword() {
         clipboardClearTimer = null;
     }
 
-    // Defer clearing until the current copy operation finishes.
-    if (clipboardCopyInProgress) {
-        return;
-    }
-
-    // Retrieve and release the stored password reference.
     const pending = pendingClipboardPassword;
-    pendingClipboardPassword = null;
 
     if (pending === null) {
         return;
     }
 
-    // Attempt to clear the copied password.
-    clearCopiedPassword(
+    const now = Date.now();
+
+    // Release expired clipboard references.
+    if (now >= pending.retryUntil) {
+        pendingClipboardPassword = null;
+        return;
+    }
+
+    // Locking allows one final attempt without future retries.
+    if (force) {
+
+        pendingClipboardPassword = null;
+
+        if (
+            !clipboardCopyInProgress &&
+            !clipboardClearInProgress
+        ) {
+            await clearCopiedPassword(
+                pending.value,
+                pending.copyVersion
+            );
+        }
+
+        return;
+    }
+
+    // Preserve the original 30-second clearing deadline.
+    if (now < pending.clearAt) {
+
+        clipboardClearTimer = setTimeout(
+            clearPendingClipboardPassword,
+            pending.clearAt - now
+        );
+
+        return;
+    }
+
+    // Schedule final reference cleanup at the retry deadline.
+    clipboardClearTimer = setTimeout(
+        clearPendingClipboardPassword,
+        Math.min(5000, pending.retryUntil - now)
+    );
+
+    // Avoid overlapping clipboard operations.
+    if (
+        clipboardCopyInProgress ||
+        clipboardClearInProgress
+    ) {
+        return;
+    }
+
+    const result = await clearCopiedPassword(
         pending.value,
         pending.copyVersion
     );
+
+    // Do not modify a newer or invalidated clipboard reference.
+    if (pendingClipboardPassword !== pending) {
+        return;
+    }
+
+    // Release the reference when finished or expired.
+    if (
+        result === "finished" ||
+        Date.now() >= pending.retryUntil
+    ) {
+
+        pendingClipboardPassword = null;
+
+        if (clipboardClearTimer !== null) {
+            clearTimeout(clipboardClearTimer);
+            clipboardClearTimer = null;
+        }
+    }
 }
 
 // Copy credential information to the clipboard.
@@ -1339,7 +1470,7 @@ async function copyCredentialValue(value, button, isPassword = false) {
                 isPassword &&
                 copyVersion === clipboardCopyVersion
             ) {
-                clearCopiedPassword(value, copyVersion);
+                await clearCopiedPassword(value, copyVersion);
             }
 
             return;
@@ -1350,9 +1481,13 @@ async function copyCredentialValue(value, button, isPassword = false) {
             isPassword &&
             copyVersion === clipboardCopyVersion
         ) {
+            const copiedAt = Date.now();
+
             pendingClipboardPassword = {
                 value: value,
-                copyVersion: copyVersion
+                copyVersion: copyVersion,
+                clearAt: copiedAt + CLIPBOARD_CLEAR_TIME,
+                retryUntil: copiedAt + CLIPBOARD_RETRY_LIMIT
             };
 
             clipboardClearTimer = setTimeout(
@@ -1381,7 +1516,10 @@ async function copyCredentialValue(value, button, isPassword = false) {
         // Complete any deferred clipboard clearing.
         if (
             pendingClipboardPassword !== null &&
-            clipboardClearTimer === null
+            (
+                clipboardClearTimer === null ||
+                Date.now() >= pendingClipboardPassword.clearAt
+            )
         ) {
             clearPendingClipboardPassword();
         }
@@ -1389,6 +1527,60 @@ async function copyCredentialValue(value, button, isPassword = false) {
     }
 }
 
+// Mask all revealed credential passwords.
+function hideAllRevealedPasswords() {
+
+    const passwordRows = document.querySelectorAll(
+        "#credentialList .credential-password-row"
+    );
+
+    passwordRows.forEach(function (row) {
+
+        const passwordDisplay = row.querySelector(
+            ".password-display"
+        );
+
+        const revealButton = row.querySelector(
+            ".password-reveal-button"
+        );
+
+        if (passwordDisplay && revealButton) {
+
+            passwordDisplay.textContent = "••••••••••••";
+
+            revealButton.textContent = "Show";
+
+            revealButton.setAttribute(
+                "aria-pressed",
+                "false"
+            );
+
+        }
+
+    });
+
+}
+
+// Mask revealed passwords when the application becomes hidden.
+function hidePasswordsOnVisibilityChange() {
+
+    if (document.visibilityState !== "visible") {
+
+        hideAllRevealedPasswords();
+
+    }
+}
+
+// Protect revealed passwords during application switching.
+document.addEventListener(
+    "visibilitychange",
+    hidePasswordsOnVisibilityChange
+);
+
+window.addEventListener(
+    "blur",
+    hideAllRevealedPasswords
+);
 
 // Render credentials into the dashboard.
 function renderCredentialList() {
@@ -1470,14 +1662,14 @@ function renderCredentialList() {
         // Reveal / hide button.
         const revealButton = document.createElement("button");
         revealButton.type = "button";
-        revealButton.className = "secondary";
+        revealButton.className = "secondary password-reveal-button";
         revealButton.textContent = "Show";
-
-        let passwordVisible = false;
+        revealButton.setAttribute("aria-pressed", "false");
 
         revealButton.addEventListener("click", function () {
 
-            passwordVisible = !passwordVisible;
+            const passwordVisible =
+                revealButton.getAttribute("aria-pressed") !== "true";
 
             passwordDisplay.textContent = passwordVisible
                 ? entry.password
@@ -1486,6 +1678,11 @@ function renderCredentialList() {
             revealButton.textContent = passwordVisible
                 ? "Hide"
                 : "Show";
+
+            revealButton.setAttribute(
+                "aria-pressed",
+                String(passwordVisible)
+            );
 
         });
 
@@ -1667,7 +1864,14 @@ document.addEventListener("visibilitychange", checkAutoLockOnReturn);
 window.addEventListener("focus", checkAutoLockOnReturn);
 window.addEventListener("pageshow", checkAutoLockOnReturn);
 
-// Refresh clipboard permission status when returning to the app.
+// Lock the vault when leaving the current page.
+window.addEventListener("pagehide", function () {
+
+    lockVault();
+
+});
+
+// Refresh clipboard protection when returning to the app.
 function refreshClipboardProtectionOnReturn() {
 
     if (
@@ -1675,7 +1879,17 @@ function refreshClipboardProtectionOnReturn() {
         (activeVaultType === "genuine" ||
             activeVaultType === "decoy")
     ) {
+
         updateClipboardProtectionStatus();
+
+        // Retry pending clipboard clearing when focused.
+        if (
+            document.hasFocus() &&
+            pendingClipboardPassword !== null
+        ) {
+            clearPendingClipboardPassword();
+        }
+
     }
 }
 
@@ -1704,8 +1918,8 @@ function lockVault() {
     // Invalidate clipboard operations from the previous session.
     clipboardLockVersion++;
 
-    // Attempt to clear any pending copied password.
-    clearPendingClipboardPassword();
+    // Attempt immediate clearing without retaining retry data.
+    clearPendingClipboardPassword(true);
 
     // Clear sensitive credential fields (best effort).
     for (const entry of activeVaultEntries) {
@@ -1730,32 +1944,8 @@ function lockVault() {
     // Reset editing state.
     editingCredentialId = null;
 
-    // Clear the credential form.
-    const credentialForm = document.getElementById(
-        "credentialForm"
-    );
-
-    if (credentialForm) {
-        credentialForm.reset();
-    }
-
-    // Reset the Save button text.
-    const submitButton = document.querySelector(
-        '#credentialForm button[type="submit"]'
-    );
-
-    if (submitButton) {
-        submitButton.textContent = "Save Credential";
-    }
-
-    // Clear form messages.
-    const formMessage = document.getElementById(
-        "credentialFormMessage"
-    );
-
-    if (formMessage) {
-        formMessage.textContent = "";
-    }
+    // Clear sensitive credential form data.
+    clearCredentialForm();
 
     // Clear dashboard search and credential display.
     document.getElementById("credentialSearch").value = "";
@@ -1793,18 +1983,8 @@ function openAddCredentialScreen() {
         return;
     }
 
-    // Start in Add mode.
-    editingCredentialId = null;
-
-    document.getElementById("credentialForm").reset();
-
-    document.getElementById(
-        "credentialFormMessage"
-    ).textContent = "";
-
-    document.querySelector(
-        '#credentialForm button[type="submit"]'
-    ).textContent = "Save Credential";
+    // Start in Add mode with a clean form.
+    clearCredentialForm();
 
     showScreen("addCredentialScreen");
 }
@@ -2641,17 +2821,8 @@ document.getElementById("credentialForm").addEventListener(
                     "Credential saved securely.";
             }
 
-            // Reset editing mode.
-            editingCredentialId = null;
-
-            // Reset the form.
-            document.getElementById(
-                "credentialForm"
-            ).reset();
-
-            document.querySelector(
-                '#credentialForm button[type="submit"]'
-            ).textContent = "Save Credential";
+            // Clear sensitive credential form data after saving.
+            clearCredentialForm();
 
             // Refresh the dashboard.
             renderCredentialList();
