@@ -1263,6 +1263,22 @@ document.getElementById(
     requestClipboardProtection
 );
 
+// Display temporary clipboard diagnostic information.
+function updateClipboardRetryDiagnostic(status) {
+
+    const diagnostic = document.getElementById(
+        "clipboardRetryDiagnostic"
+    );
+
+    if (diagnostic) {
+
+        diagnostic.textContent =
+            "Clipboard diagnostic: " + status;
+
+    }
+
+}
+
 async function clearCopiedPassword(value, copyVersion) {
 
     // Prevent overlapping clipboard clearing operations.
@@ -1276,6 +1292,7 @@ async function clearCopiedPassword(value, copyVersion) {
 
         // Ignore outdated copy operations.
         if (copyVersion !== clipboardCopyVersion) {
+            updateClipboardRetryDiagnostic("Outdated copy");
             return "finished";
         }
 
@@ -1284,6 +1301,7 @@ async function clearCopiedPassword(value, copyVersion) {
             document.visibilityState !== "visible" ||
             !document.hasFocus()
         ) {
+            updateClipboardRetryDiagnostic("Waiting for focus");
             return "retry";
         }
 
@@ -1293,6 +1311,7 @@ async function clearCopiedPassword(value, copyVersion) {
         });
 
         if (permission.state !== "granted") {
+            updateClipboardRetryDiagnostic("Permission unavailable");
             return "retry";
         }
 
@@ -1300,36 +1319,47 @@ async function clearCopiedPassword(value, copyVersion) {
             document.visibilityState !== "visible" ||
             !document.hasFocus()
         ) {
+            updateClipboardRetryDiagnostic("Waiting for focus");
             return "retry";
         }
+
+        updateClipboardRetryDiagnostic("Reading clipboard");
 
         const currentValue = await navigator.clipboard.readText();
 
         // Ignore outdated copy operations.
         if (copyVersion !== clipboardCopyVersion) {
+            updateClipboardRetryDiagnostic("Outdated copy");
             return "finished";
         }
 
         // Preserve unrelated clipboard content.
         if (currentValue !== value) {
+            updateClipboardRetryDiagnostic("Content differs - preserved");
             return "finished";
         }
+
+        updateClipboardRetryDiagnostic("Content matches");
 
         // Recheck application visibility before clearing.
         if (
             document.visibilityState !== "visible" ||
             !document.hasFocus()
         ) {
+            updateClipboardRetryDiagnostic("Waiting for focus");
             return "retry";
         }
 
         await navigator.clipboard.writeText("");
 
+        updateClipboardRetryDiagnostic("Cleared after match");
+
         return "finished";
 
     } catch (error) {
 
-        // Clipboard access may be temporarily restricted.
+        updateClipboardRetryDiagnostic("Access failed");
+
         return "retry";
 
     } finally {
@@ -1357,6 +1387,9 @@ async function clearPendingClipboardPassword(force = false) {
 
     // Release expired clipboard references.
     if (now >= pending.retryUntil) {
+
+        updateClipboardRetryDiagnostic("Retry expired");
+
         pendingClipboardPassword = null;
         return;
     }
@@ -1481,6 +1514,8 @@ async function copyCredentialValue(value, button, isPassword = false) {
             isPassword &&
             copyVersion === clipboardCopyVersion
         ) {
+            updateClipboardRetryDiagnostic("Password copied - timer started");
+
             const copiedAt = Date.now();
 
             pendingClipboardPassword = {
