@@ -1350,11 +1350,10 @@ async function clearCopiedPassword(value, copyVersion) {
             return "retry";
         }
 
-        await navigator.clipboard.writeText("");
+        // Temporary read-only clipboard diagnostic.
+        updateClipboardRetryDiagnostic("Match detected - clearing skipped");
 
-        updateClipboardRetryDiagnostic("Cleared after match");
-
-        return "finished";
+        return "retry";
 
     } catch (error) {
 
