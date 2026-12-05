@@ -1146,10 +1146,20 @@ async function handleRestoreBackupSelection() {
 const CLIPBOARD_CLEAR_TIME = 30 * 1000;
 const CLIPBOARD_RETRY_LIMIT = 2 * 60 * 1000;
 
+const CLIPBOARD_FOCUS_STABILIZATION_TIME = 10 * 1000;
+const CLIPBOARD_VERIFICATION_INTERVAL = 5 * 1000;
+
 let clipboardClearTimer = null;
 let clipboardCopyVersion = 0;
 let pendingClipboardPassword = null;
 let clipboardLockVersion = 0;
+let clipboardFocusVersion = 0;
+let clipboardMatchVerification = null;
+
+let clipboardFocusedSince = (
+    document.visibilityState === "visible" &&
+    document.hasFocus()
+) ? performance.now() : null;
 let clipboardCopyInProgress = false;
 let clipboardClearInProgress = false;
 
@@ -1279,7 +1289,27 @@ function updateClipboardRetryDiagnostic(status) {
 
 }
 
-async function clearCopiedPassword(value, copyVersion) {
+// Verify continuous and stable application focus.
+function isClipboardFocusStable(focusVersion) {
+
+    updateClipboardFocusState();
+
+    return (
+        clipboardFocusVersion === focusVersion &&
+        clipboardFocusedSince !== null &&
+        document.visibilityState === "visible" &&
+        document.hasFocus() &&
+        performance.now() - clipboardFocusedSince >=
+        CLIPBOARD_FOCUS_STABILIZATION_TIME
+    );
+
+}
+
+async function clearCopiedPassword(
+    value,
+    copyVersion,
+    lockClearFocusVersion = null
+) {
 
     // Prevent overlapping clipboard clearing operations.
     if (clipboardClearInProgress) {
@@ -1288,7 +1318,27 @@ async function clearCopiedPassword(value, copyVersion) {
 
     clipboardClearInProgress = true;
 
+    updateClipboardFocusState();
+
+    const focusVersion = clipboardFocusVersion;
+    const lockVersion = clipboardLockVersion;
+
+    const previousMatch = clipboardMatchVerification;
+
+    clipboardMatchVerification = null;
+
     try {
+
+        // Wait for continuous focus before reading the clipboard.
+        if (!isClipboardFocusStable(focusVersion)) {
+
+            updateClipboardRetryDiagnostic(
+                "Waiting for stable focus"
+            );
+
+            return "retry";
+
+        }
 
         // Ignore outdated copy operations.
         if (copyVersion !== clipboardCopyVersion) {
@@ -1323,14 +1373,46 @@ async function clearCopiedPassword(value, copyVersion) {
             return "retry";
         }
 
+        // Recheck operation validity before reading.
+        if (
+            copyVersion !== clipboardCopyVersion ||
+            lockVersion !== clipboardLockVersion
+        ) {
+            return "finished";
+        }
+
+        if (!isClipboardFocusStable(focusVersion)) {
+
+            updateClipboardRetryDiagnostic(
+                "Focus interrupted - retry required"
+            );
+
+            return "retry";
+
+        }
+
         updateClipboardRetryDiagnostic("Reading clipboard");
 
         const currentValue = await navigator.clipboard.readText();
 
-        // Ignore outdated copy operations.
-        if (copyVersion !== clipboardCopyVersion) {
-            updateClipboardRetryDiagnostic("Outdated copy");
+        // Reject outdated or interrupted clipboard operations.
+        if (
+            copyVersion !== clipboardCopyVersion ||
+            lockVersion !== clipboardLockVersion
+        ) {
+            updateClipboardRetryDiagnostic("Operation invalidated");
             return "finished";
+        }
+
+        // Reject readings obtained during a focus interruption.
+        if (!isClipboardFocusStable(focusVersion)) {
+
+            updateClipboardRetryDiagnostic(
+                "Focus interrupted - retry required"
+            );
+
+            return "retry";
+
         }
 
         // Preserve unrelated clipboard content.
@@ -1339,21 +1421,91 @@ async function clearCopiedPassword(value, copyVersion) {
             return "finished";
         }
 
-        updateClipboardRetryDiagnostic("Content matches");
+        // Handle immediate clipboard verification during locking.
+        if (lockClearFocusVersion !== null) {
 
-        // Recheck application visibility before clearing.
-        if (
-            document.visibilityState !== "visible" ||
-            !document.hasFocus()
-        ) {
-            updateClipboardRetryDiagnostic("Waiting for focus");
-            return "retry";
+            if (
+                lockClearFocusVersion !== focusVersion ||
+                copyVersion !== clipboardCopyVersion ||
+                lockVersion !== clipboardLockVersion ||
+                !isClipboardFocusStable(focusVersion)
+            ) {
+
+                updateClipboardRetryDiagnostic(
+                    "Lock clearing skipped - safety check"
+                );
+
+                return "finished";
+
+            }
+
+            // Clear the verified password during locking.
+            await navigator.clipboard.writeText("");
+
+            updateClipboardRetryDiagnostic(
+                "Cleared on lock after match"
+            );
+
+            return "finished";
+
         }
 
-        // Temporary read-only clipboard diagnostic.
-        updateClipboardRetryDiagnostic("Match detected - clearing skipped");
+        // Verify that the pending clipboard operation is still valid.
+        const pending = pendingClipboardPassword;
 
-        return "retry";
+        if (
+            pending === null ||
+            pending.copyVersion !== copyVersion ||
+            Date.now() >= pending.retryUntil
+        ) {
+            return "finished";
+        }
+
+        const now = performance.now();
+
+        // Require two matching readings during the same focus period.
+        if (
+            previousMatch === null ||
+            previousMatch.copyVersion !== copyVersion ||
+            previousMatch.focusVersion !== focusVersion ||
+            previousMatch.lockVersion !== lockVersion
+        ) {
+
+            clipboardMatchVerification = {
+                copyVersion: copyVersion,
+                focusVersion: focusVersion,
+                lockVersion: lockVersion,
+                matchedAt: now
+            };
+
+            updateClipboardRetryDiagnostic(
+                "First match - awaiting verification"
+            );
+
+            return "retry";
+
+        }
+
+        // Enforce the minimum verification interval.
+        if (
+            now - previousMatch.matchedAt <
+            CLIPBOARD_VERIFICATION_INTERVAL
+        ) {
+
+            clipboardMatchVerification = previousMatch;
+
+            return "retry";
+
+        }
+
+        // Clear only after two matching clipboard readings.
+        await navigator.clipboard.writeText("");
+
+        updateClipboardRetryDiagnostic(
+            "Cleared after double verification"
+        );
+
+        return "finished";
 
     } catch (error) {
 
@@ -1393,19 +1545,31 @@ async function clearPendingClipboardPassword(force = false) {
         return;
     }
 
-    // Locking allows one final attempt without future retries.
+    // Allow immediate lock clearing only during uninterrupted focus.
     if (force) {
 
         pendingClipboardPassword = null;
+        clipboardMatchVerification = null;
 
         if (
             !clipboardCopyInProgress &&
-            !clipboardClearInProgress
+            !clipboardClearInProgress &&
+            pending.focusVersion !== null &&
+            isClipboardFocusStable(pending.focusVersion)
         ) {
+
             await clearCopiedPassword(
                 pending.value,
-                pending.copyVersion
+                pending.copyVersion,
+                pending.focusVersion
             );
+
+        } else {
+
+            updateClipboardRetryDiagnostic(
+                "Lock clearing skipped - safety check"
+            );
+
         }
 
         return;
@@ -1481,7 +1645,17 @@ async function copyCredentialValue(value, button, isPassword = false) {
 
     try {
 
+        // Record the focus period in which copying begins.
+        updateClipboardFocusState();
+
+        const copyFocusVersion =
+            clipboardFocusedSince === null
+                ? null
+                : clipboardFocusVersion;
+
         await navigator.clipboard.writeText(value);
+
+        clipboardMatchVerification = null;
 
         // Identify the successful clipboard copy operation.
         const copyVersion = ++clipboardCopyVersion;
@@ -1500,9 +1674,23 @@ async function copyCredentialValue(value, button, isPassword = false) {
 
             if (
                 isPassword &&
-                copyVersion === clipboardCopyVersion
+                copyVersion === clipboardCopyVersion &&
+                copyFocusVersion !== null &&
+                isClipboardFocusStable(copyFocusVersion)
             ) {
-                await clearCopiedPassword(value, copyVersion);
+
+                await clearCopiedPassword(
+                    value,
+                    copyVersion,
+                    copyFocusVersion
+                );
+
+            } else {
+
+                updateClipboardRetryDiagnostic(
+                    "Late copy - clearing skipped"
+                );
+
             }
 
             return;
@@ -1520,6 +1708,7 @@ async function copyCredentialValue(value, button, isPassword = false) {
             pendingClipboardPassword = {
                 value: value,
                 copyVersion: copyVersion,
+                focusVersion: copyFocusVersion,
                 clearAt: copiedAt + CLIPBOARD_CLEAR_TIME,
                 retryUntil: copiedAt + CLIPBOARD_RETRY_LIMIT
             };
@@ -1905,6 +2094,59 @@ window.addEventListener("pagehide", function () {
 
 });
 
+// Invalidate clipboard focus state when leaving the app.
+function invalidateClipboardFocus() {
+
+    if (clipboardFocusedSince !== null) {
+
+        clipboardFocusVersion++;
+
+        clipboardFocusedSince = null;
+
+        clipboardMatchVerification = null;
+
+    }
+
+}
+
+// Track continuous application focus.
+function updateClipboardFocusState() {
+
+    if (
+        document.visibilityState === "visible" &&
+        document.hasFocus()
+    ) {
+
+        if (clipboardFocusedSince === null) {
+
+            clipboardFocusedSince = performance.now();
+
+        }
+
+    } else {
+
+        invalidateClipboardFocus();
+
+    }
+
+}
+
+// Monitor application focus and visibility.
+window.addEventListener(
+    "blur",
+    invalidateClipboardFocus
+);
+
+window.addEventListener(
+    "focus",
+    updateClipboardFocusState
+);
+
+document.addEventListener(
+    "visibilitychange",
+    updateClipboardFocusState
+);
+
 // Refresh clipboard protection when returning to the app.
 function refreshClipboardProtectionOnReturn() {
 
@@ -1951,6 +2193,7 @@ function lockVault() {
 
     // Invalidate clipboard operations from the previous session.
     clipboardLockVersion++;
+    clipboardMatchVerification = null;
 
     // Attempt immediate clearing without retaining retry data.
     clearPendingClipboardPassword(true);

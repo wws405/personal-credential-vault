@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "personal-credential-vault-v14";
+const CACHE_NAME = "personal-credential-vault-v15";
 
 const APP_FILES = [
     "./",
