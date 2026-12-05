@@ -1273,21 +1273,7 @@ document.getElementById(
     requestClipboardProtection
 );
 
-// Display temporary clipboard diagnostic information.
-function updateClipboardRetryDiagnostic(status) {
 
-    const diagnostic = document.getElementById(
-        "clipboardRetryDiagnostic"
-    );
-
-    if (diagnostic) {
-
-        diagnostic.textContent =
-            "Clipboard diagnostic: " + status;
-
-    }
-
-}
 
 // Verify continuous and stable application focus.
 function isClipboardFocusStable(focusVersion) {
@@ -1332,9 +1318,7 @@ async function clearCopiedPassword(
         // Wait for continuous focus before reading the clipboard.
         if (!isClipboardFocusStable(focusVersion)) {
 
-            updateClipboardRetryDiagnostic(
-                "Waiting for stable focus"
-            );
+           
 
             return "retry";
 
@@ -1342,7 +1326,7 @@ async function clearCopiedPassword(
 
         // Ignore outdated copy operations.
         if (copyVersion !== clipboardCopyVersion) {
-            updateClipboardRetryDiagnostic("Outdated copy");
+            
             return "finished";
         }
 
@@ -1351,7 +1335,7 @@ async function clearCopiedPassword(
             document.visibilityState !== "visible" ||
             !document.hasFocus()
         ) {
-            updateClipboardRetryDiagnostic("Waiting for focus");
+            
             return "retry";
         }
 
@@ -1361,7 +1345,7 @@ async function clearCopiedPassword(
         });
 
         if (permission.state !== "granted") {
-            updateClipboardRetryDiagnostic("Permission unavailable");
+            
             return "retry";
         }
 
@@ -1369,7 +1353,7 @@ async function clearCopiedPassword(
             document.visibilityState !== "visible" ||
             !document.hasFocus()
         ) {
-            updateClipboardRetryDiagnostic("Waiting for focus");
+            
             return "retry";
         }
 
@@ -1383,15 +1367,13 @@ async function clearCopiedPassword(
 
         if (!isClipboardFocusStable(focusVersion)) {
 
-            updateClipboardRetryDiagnostic(
-                "Focus interrupted - retry required"
-            );
+           
 
             return "retry";
 
         }
 
-        updateClipboardRetryDiagnostic("Reading clipboard");
+        
 
         const currentValue = await navigator.clipboard.readText();
 
@@ -1400,16 +1382,14 @@ async function clearCopiedPassword(
             copyVersion !== clipboardCopyVersion ||
             lockVersion !== clipboardLockVersion
         ) {
-            updateClipboardRetryDiagnostic("Operation invalidated");
+            
             return "finished";
         }
 
         // Reject readings obtained during a focus interruption.
         if (!isClipboardFocusStable(focusVersion)) {
 
-            updateClipboardRetryDiagnostic(
-                "Focus interrupted - retry required"
-            );
+            
 
             return "retry";
 
@@ -1417,7 +1397,7 @@ async function clearCopiedPassword(
 
         // Preserve unrelated clipboard content.
         if (currentValue !== value) {
-            updateClipboardRetryDiagnostic("Content differs - preserved");
+            
             return "finished";
         }
 
@@ -1431,9 +1411,7 @@ async function clearCopiedPassword(
                 !isClipboardFocusStable(focusVersion)
             ) {
 
-                updateClipboardRetryDiagnostic(
-                    "Lock clearing skipped - safety check"
-                );
+                
 
                 return "finished";
 
@@ -1442,9 +1420,7 @@ async function clearCopiedPassword(
             // Clear the verified password during locking.
             await navigator.clipboard.writeText("");
 
-            updateClipboardRetryDiagnostic(
-                "Cleared on lock after match"
-            );
+            
 
             return "finished";
 
@@ -1478,9 +1454,7 @@ async function clearCopiedPassword(
                 matchedAt: now
             };
 
-            updateClipboardRetryDiagnostic(
-                "First match - awaiting verification"
-            );
+           
 
             return "retry";
 
@@ -1501,15 +1475,13 @@ async function clearCopiedPassword(
         // Clear only after two matching clipboard readings.
         await navigator.clipboard.writeText("");
 
-        updateClipboardRetryDiagnostic(
-            "Cleared after double verification"
-        );
+        
 
         return "finished";
 
     } catch (error) {
 
-        updateClipboardRetryDiagnostic("Access failed");
+        
 
         return "retry";
 
@@ -1538,10 +1510,9 @@ async function clearPendingClipboardPassword(force = false) {
 
     // Release expired clipboard references.
     if (now >= pending.retryUntil) {
-
-        updateClipboardRetryDiagnostic("Retry expired");
-
+      
         pendingClipboardPassword = null;
+        clipboardMatchVerification = null;
         return;
     }
 
@@ -1564,13 +1535,7 @@ async function clearPendingClipboardPassword(force = false) {
                 pending.focusVersion
             );
 
-        } else {
-
-            updateClipboardRetryDiagnostic(
-                "Lock clearing skipped - safety check"
-            );
-
-        }
+        } 
 
         return;
     }
@@ -1617,6 +1582,7 @@ async function clearPendingClipboardPassword(force = false) {
     ) {
 
         pendingClipboardPassword = null;
+        clipboardMatchVerification = null;
 
         if (clipboardClearTimer !== null) {
             clearTimeout(clipboardClearTimer);
@@ -1685,13 +1651,7 @@ async function copyCredentialValue(value, button, isPassword = false) {
                     copyFocusVersion
                 );
 
-            } else {
-
-                updateClipboardRetryDiagnostic(
-                    "Late copy - clearing skipped"
-                );
-
-            }
+            } 
 
             return;
         }
@@ -1701,7 +1661,7 @@ async function copyCredentialValue(value, button, isPassword = false) {
             isPassword &&
             copyVersion === clipboardCopyVersion
         ) {
-            updateClipboardRetryDiagnostic("Password copied - timer started");
+            
 
             const copiedAt = Date.now();
 
