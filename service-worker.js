@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "personal-credential-vault-v16";
+const CACHE_NAME = "personal-credential-vault-v20";
 
 const APP_FILES = [
     "./",
@@ -11,133 +11,178 @@ const APP_FILES = [
     "./icon-512.png"
 ];
 
-// Install service worker and cache application files.
-self.addEventListener("install", function(event) {
+const APP_URLS = new Set(
+    APP_FILES.map(function (file) {
+        return new URL(
+            file,
+            self.registration.scope
+        ).href;
+    })
+);
+
+const APP_ROOT_URL = new URL(
+    "./",
+    self.registration.scope
+);
+
+const APP_INDEX_URL = new URL(
+    "./index.html",
+    self.registration.scope
+);
+
+
+// Install a complete application cache.
+self.addEventListener("install", function (event) {
 
     event.waitUntil(
-        caches.open(CACHE_NAME).then(function(cache) {
-            return cache.addAll(APP_FILES);
-        })
-    );
 
-    self.skipWaiting();
-});
+        caches.open(CACHE_NAME).then(function (cache) {
 
-// Activate service worker.
+            const requests = APP_FILES.map(function (file) {
 
-self.addEventListener("activate", function(event) {
-
-    event.waitUntil(
-
-        Promise.all([
-
-            // Delete only older caches belonging to this application.
-            caches.keys().then(function(cacheNames) {
-
-                return Promise.all(
-                    cacheNames.map(function(cacheName) {
-
-                        if (
-                            cacheName.startsWith("personal-credential-vault-") &&
-                            cacheName !== CACHE_NAME
-                        ) {
-                            return caches.delete(cacheName);
-                        }
-
-                    })
+                return new Request(
+                    new URL(file, self.registration.scope),
+                    { cache: "reload" }
                 );
 
-            }),
+            });
 
-            // Take control of application pages.
-            self.clients.claim()
+            return cache.addAll(requests);
 
-        ])
+        })
 
     );
+
+    // Do not force immediate activation.
+    // Existing application sessions must close first.
 
 });
 
 
+// Activate the new application cache.
+self.addEventListener("activate", function (event) {
 
-// Handle application requests without caching sensitive data.
+    event.waitUntil(
 
-self.addEventListener("fetch", function(event) {
+        caches.keys().then(function (cacheNames) {
+
+            return Promise.all(
+
+                cacheNames.map(function (cacheName) {
+
+                    if (
+                        cacheName.startsWith(
+                            "personal-credential-vault-"
+                        ) &&
+                        cacheName !== CACHE_NAME
+                    ) {
+
+                        return caches.delete(cacheName);
+
+                    }
+
+                })
+
+            );
+
+        })
+
+    );
+
+    // Do not claim existing application pages.
+
+});
+
+
+// Return an unavailable response if an application
+// file is missing from the active cache.
+function unavailableResponse() {
+
+    return new Response(
+        "Application cache unavailable. Please close and reopen the application.",
+        {
+            status: 503,
+            headers: {
+                "Content-Type": "text/plain; charset=UTF-8",
+                "Cache-Control": "no-store"
+            }
+        }
+    );
+
+}
+
+
+// Retrieve files only from this worker's cache.
+async function getCachedApplicationFile(url) {
+
+    const response = await caches.match(
+        url,
+        { cacheName: CACHE_NAME }
+    );
+
+    if (response && response.ok) {
+
+        return response;
+
+    }
+
+    return unavailableResponse();
+
+}
+
+
+// Serve consistent application files.
+self.addEventListener("fetch", function (event) {
 
     const request = event.request;
 
-    // Only handle GET requests.
     if (request.method !== "GET") {
+
         return;
+
     }
 
     const requestURL = new URL(request.url);
 
-    // Only handle requests from this application's origin.
     if (requestURL.origin !== self.location.origin) {
+
         return;
+
     }
 
-    // Handle application navigation.
+    // Serve cached application navigation.
     if (request.mode === "navigate") {
 
-        event.respondWith(
+        if (
+            requestURL.pathname === APP_ROOT_URL.pathname ||
+            requestURL.pathname === APP_INDEX_URL.pathname
+        ) {
 
-            fetch(request).catch(async function() {
+            event.respondWith(
+                getCachedApplicationFile(APP_INDEX_URL.href)
+            );
 
-                const cache = await caches.open(CACHE_NAME);
-
-                return cache.match(
-                    new URL(
-                        "./index.html",
-                        self.registration.scope
-                    ).toString()
-                );
-
-            })
-
-        );
+        }
 
         return;
+
     }
 
-    // Only serve approved static application files.
-    const allowedFiles = [
-        "index.html",
-        "app.js",
-        "styles.css",
-        "manifest.json",
-        "icon-192.png",
-        "icon-512.png"
-    ];
+    // Serve only explicitly approved application files.
+    if (!APP_URLS.has(requestURL.href)) {
 
-    const fileName = requestURL.pathname.split("/").pop();
-
-    if (!allowedFiles.includes(fileName)) {
         return;
+
     }
 
     event.respondWith(
-
-        caches.open(CACHE_NAME).then(function(cache) {
-
-            return cache.match(request).then(function(cachedResponse) {
-
-                if (cachedResponse) {
-                    return cachedResponse;
-                }
-
-                return fetch(request);
-
-            });
-
-        })
-
+        getCachedApplicationFile(requestURL.href)
     );
 
 });
 
-// Report the cache version of this service worker.
+
+// Report the active cache version.
 self.addEventListener("message", function (event) {
 
     if (

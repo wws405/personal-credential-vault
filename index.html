@@ -166,6 +166,15 @@
                 All three will be required to unlock your vault.
             </p>
 
+            <div class="notice">
+                <strong>Protect your vault</strong><br>
+                Use three different, long and unpredictable secret
+                phrases. Avoid personal information, common words
+                and reused passwords.<br><br>
+                Remember all three answers and their original order.
+                Forgotten answers cannot be recovered.
+            </div>
+
             <form id="setupForm" autocomplete="off">
 
                 <div class="field-group">
@@ -267,13 +276,6 @@
                 Export Encrypted Backup
             </button>
 
-
-            <input type="file" id="backupFileInput" accept=".json,application/json" class="hidden-file-input">
-
-            <button class="secondary" id="importBackupButton">
-                Import Backup
-            </button>
-
             <div id="backupMessage" class="message"></div>
 
             <div class="clipboard-protection">
@@ -284,7 +286,7 @@
                     Checking permission...
                 </div>
 
-                
+
 
                 <button class="secondary" id="enableClipboardProtectionButton" type="button" hidden>
                     Enable Clipboard Protection
@@ -360,14 +362,14 @@
         </section>
 
         <div class="notice">
-            <strong>Development version</strong><br>
-            Encryption and local storage tests have passed.
-            Credential management and vault authentication are still being developed.
-            Use fictional data during testing.
+            <strong>Your privacy is your responsibility</strong><br>
+            Your credentials are encrypted and stored locally.
+            Keep regular encrypted backups in a secure location.
+            Your secret answers cannot be recovered if forgotten.
         </div>
 
         <div class="footer">
-            PERSONAL CREDENTIAL VAULT • VERSION 0.5
+            PERSONAL CREDENTIAL VAULT • VERSION 1.0
         </div>
 
     </div>

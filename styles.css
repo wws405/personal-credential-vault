@@ -264,10 +264,6 @@ textarea:focus {
     color: #d5ad55;
 }
 
-.hidden-file-input {
-    display: none;
-}
-
 /* Clipboard Protection section */
 .clipboard-protection {
     margin: 16px 0;
@@ -336,4 +332,9 @@ textarea:focus {
     margin-bottom: 0;
     padding: 10px;
     font-size: 13px;
+}
+
+/* Setup screen security notice spacing. */
+#setupScreen .notice {
+    margin-bottom: 24px;
 }
